@@ -16,10 +16,23 @@ import ceph_cloud_request
 
 class CephObservationTest(unittest.TestCase):
     def test_pending_bundle_cannot_select_old_or_caller_digest(self):
-        for approved in ('', 'sha256:'+'a'*64):
-            with self.subTest(approved=approved):
-                with self.assertRaisesRegex(ValueError, 'pending signed bundle promotion'):
-                    ceph_cloud_request.prepare({'release': 'rook-ceph-cluster', 'approved_digest': approved}, run_id='123', actor='fixture')
+        # Pending is a release state, not a permanent property of checked-in main.
+        # A reviewed promotion fills this digest while this rejection stays tested.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            relative = Path('clusters/re8ch/components/release-compat/ceph-static-releases.yaml')
+            releases = list(yaml.safe_load_all((ROOT/relative).read_text()))
+            pending = next(item for item in releases if item['metadata']['name'] == 'rook-ceph-cluster')
+            pending['spec'].pop('bundleDigest', None)
+            (root/relative).parent.mkdir(parents=True)
+            (root/relative).write_text(yaml.safe_dump_all(releases))
+            contract = Path('contracts/releases/ceph/rook-ceph-cluster.yaml')
+            (root/contract).parent.mkdir(parents=True)
+            (root/contract).write_text((ROOT/contract).read_text())
+            for approved in ('', 'sha256:'+'a'*64):
+                with self.subTest(approved=approved), patch.object(ceph_cloud_request, 'ROOT', root):
+                    with self.assertRaisesRegex(ValueError, 'pending signed bundle promotion'):
+                        ceph_cloud_request.prepare({'release': 'rook-ceph-cluster', 'approved_digest': approved}, run_id='123', actor='fixture')
 
     def test_default_mode_is_observation_and_acceptance_requires_execute(self):
         workflow = yaml.safe_load((ROOT/'.github/workflows/ceph-static-release.yml').read_text())
