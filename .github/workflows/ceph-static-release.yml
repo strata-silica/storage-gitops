@@ -112,7 +112,7 @@ jobs:
             -p "$(jq -n --arg now "$(date -u +%FT%TZ)" '{status:{phase:"InfraApplied",infra:{finishedAt:$now,result:"healthy"}}}')"
         fi
         RE8CH_WRITER_BODY
-        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/infra-result.json"
     - name: Preserve workflow failure evidence
       if: failure()
       run: |
@@ -206,7 +206,7 @@ jobs:
         fi
         python operations/releases/refresh_kubeconfig.py
         RE8CH_WRITER_BODY
-        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/result.json"
     - name: Apply Ceph custom-resource stage
       if: needs.infra.outputs.action == 'reconcile' || needs.infra.outputs.action == 'force-reconcile'
       env: {RELEASE: '${{ needs.infra.outputs.release }}'}
@@ -223,7 +223,7 @@ jobs:
         fi
         python operations/releases/refresh_kubeconfig.py
         RE8CH_WRITER_BODY
-        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/ceph-result.json"
     - name: Observe Ceph health
       if: needs.infra.outputs.action == 'reconcile' || needs.infra.outputs.action == 'force-reconcile' || needs.infra.outputs.action == 'rollback'
       env: {RELEASE: '${{ needs.infra.outputs.release }}'}
@@ -316,7 +316,7 @@ jobs:
           kubectl patch staticrelease.delivery.re8ch.com "$RELEASE" -n flux-system --subresource=status --type=merge -p "$(jq -n --argjson state "$state" '{status:{acceptedDigest:$state.appliedDigest,appliedDigest:$state.appliedDigest,healthyDigest:$state.healthyDigest,inventoryDigest:$state.inventoryDigest,currentOperation:$state.lastOperationId,suspended:($state.suspended // false),conditions:[{type:"Accepted",status:"True",reason:"SignatureVerified"},{type:"Applied",status:"True",reason:"SSAComplete"},{type:"Healthy",status:"True",reason:"HealthAcceptancePassed"}],history:[{chartName:$state.releaseId,digest:$state.appliedDigest,status:"deployed",version:$state.sequence}]}}')"
         fi
         RE8CH_WRITER_BODY
-        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/result.json"
     - name: Preserve workflow failure evidence
       if: failure()
       run: |
