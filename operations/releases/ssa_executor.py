@@ -175,6 +175,8 @@ class Store:
 
 
 class Executor:
+    dry_run_only = False
+
     def __init__(self, runner: Runner = subprocess.run, now: Callable[[], dt.datetime] = utc_now,
                  sleeper: Callable[[float], None] = time.sleep):
         self.runner = runner
@@ -275,7 +277,8 @@ class Executor:
         if prior_result:
             if prior_result["requestDigest"] != request_digest:
                 raise Rejected("operation ID was reused with different content")
-            return {}, [], request_digest
+            if not self.dry_run_only:
+                return {}, [], request_digest
         state = store.state()
         if state and state.get("blocked") and operation["action"] != "reset":
             raise Rejected(f"release is blocked: {state.get('blockedReason', 'manual recovery required')}")
@@ -284,7 +287,7 @@ class Executor:
         if operation["action"] == "reset" and operation.get("forceConflictObjects"):
             raise Rejected("reset cannot request force conflicts")
         expected_sequence = 1 if state is None else state["sequence"] + 1
-        if operation["sequence"] != expected_sequence:
+        if operation["sequence"] != expected_sequence and not (self.dry_run_only and prior_result):
             raise Rejected(f"out-of-order operation: expected sequence {expected_sequence}")
         if operation["releaseId"] != contract["metadata"]["name"]:
             raise Rejected("release ID mismatch")
@@ -334,7 +337,7 @@ class Executor:
             raise Rejected("bundle is bound to another contract")
         if manifest["inventoryDigest"] != operation["inventoryDigest"]:
             raise Rejected("operation inventory differs from bundle")
-        if state and operation.get("previousApprovedDigest") != state["appliedDigest"]:
+        if state and operation.get("previousApprovedDigest") != state["appliedDigest"] and not (self.dry_run_only and prior_result):
             raise Rejected("previous approved digest mismatch")
         return manifest, objects, request_digest
 
@@ -602,6 +605,8 @@ class Executor:
                           started: dt.datetime, verify_signature: bool, selected_stages: set[str] | None,
                           finalize: bool, current_bundle_path: Path | None,
                           rollback_stages: set[str]) -> dict:
+        if self.dry_run_only and (operation["action"] != "reconcile" or operation.get("forceConflictObjects")):
+            raise Rejected("dry-run requires unforced reconcile")
         self.failure_stage = "runtime-authorization"
         runtime_only = is_runtime_operation(contract, operation)
         if runtime_only and (finalize or not selected_stages
@@ -612,7 +617,7 @@ class Executor:
         self.failure_stage = "request-validation"
         manifest, objects, request_digest = self.validate(contract, operation, bundle_path, store)
         cached = store.result(operation["operationId"])
-        if cached:
+        if cached and not self.dry_run_only:
             return cached
         if verify_signature:
             self.failure_stage = "artifact-signature-verification"
@@ -683,6 +688,12 @@ class Executor:
             self.failure_stage = "server-side-dry-run"
             self.apply(stage_objects, manager, dry_run=True, force_objects=requested_force,
                        require_existing=contract["spec"]["authorization"].get("requireExisting", False))
+        if self.dry_run_only:
+            return {"apiVersion": "delivery.re8ch.com/dry-run-result/v1alpha1",
+                    "releaseId": operation["releaseId"], "operationId": operation["operationId"],
+                    "approvedDigest": operation["bundle"]["digest"], "outcome": "dry-run",
+                    "stages": [stage["name"] for stage in stages],
+                    "health": {"status": "unknown", "reason": "SSA admission accepted; no mutation or health acceptance"}}
         replay = replay_provenance(contract)
         compare = replay and operation["github"]["workflow"] == replay["workflow"]
         if compare:
@@ -842,6 +853,7 @@ def main() -> int:
     parser.add_argument("--current-bundle", type=Path)
     parser.add_argument("--rollback-stage", action="append", default=[])
     parser.add_argument("--apply-only", action="store_true", help="Execute SSA; observe runtime health in a separate read-only step")
+    parser.add_argument("--dry-run-only", action="store_true", help="Verify and server-dry-run selected stages without applying or accepting state")
     args = parser.parse_args()
     if args.no_stage_apply and args.stage:
         parser.error("--no-stage-apply cannot be combined with --stage")
@@ -849,6 +861,7 @@ def main() -> int:
         parser.error("--no-stage-apply cannot be combined with --partial")
     operation = None
     executor = Executor()
+    executor.dry_run_only = args.dry_run_only
     executor.apply_only = args.apply_only
     started = dt.datetime.now(dt.timezone.utc).isoformat()
     try:
