@@ -2,6 +2,8 @@
 """Renew the current executor credential without passing secrets in process argv."""
 import os
 import argparse
+import base64
+import ssl
 from pathlib import Path
 import tempfile
 
@@ -49,7 +51,15 @@ def initialize() -> None:
     server = os.environ.get('KUBE_API_SERVER', 'https://kube-api.service.re8ch.com')
     if server != 'https://kube-api.service.re8ch.com':
         raise Rejected('unexpected Kubernetes API endpoint')
-    cluster = {'server': server}
+    ca = os.environ.get('KUBE_API_CA_PEM', '')
+    if not ca.strip():
+        raise Rejected('Kubernetes API CA is required')
+    try:
+        ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=ca)
+    except (ssl.SSLError, ValueError):
+        raise Rejected('invalid Kubernetes API CA') from None
+    cluster = {'server': server, 'certificate-authority-data':
+               base64.b64encode(ca.encode('utf-8')).decode('ascii')}
     config = {'apiVersion': 'v1', 'kind': 'Config',
               'clusters': [{'name': 're8ch-main', 'cluster': cluster}],
               'users': [{'name': 'release-executor', 'user': {}}],
