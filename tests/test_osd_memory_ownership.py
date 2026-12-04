@@ -13,6 +13,22 @@ ROOT=Path(__file__).parents[1]
 sys.path.insert(0,str(ROOT/'operations/releases'))
 import osd_memory_ownership as m
 
+REVIEWED_POLICY = {
+    'version': 1, 'executionApproved': True,
+    'objectUIDSha256': 'f9f018b81c74b59244b07cdf4311c7df4bc5646d9f0c85ae878c46a0e0a3d2e2',
+    'originalSpecSha256': '953700b21b62fa4a014bd6c58e0c1327fce393f7c63703ee01123ab432ae20e1',
+    'legacyEntrySha256': '4703836013fe9c808bf8f03cca174d8a20d4f9f2325fbc84dd8be56b7ae37d65',
+    'bundleDigest': 'sha256:142e83819c1b24948931d444f8381d4ed1344501ce73a320ae7d9a06add63345',
+    'bundleBuildSource': 'a498de23e6255560542ae0a0afece1c52a92a9ca',
+    'contractDigest': 'sha256:fa5cf1fea56b1b3149e78bcd658f163fa4a8fc6329fa11ecc60814474d44e9d0',
+    'payloadDigest': 'sha256:7c9e07bd30b34748d730ffc0fb44054269e2cf23a97eaafbc3cf7e39e1096f90',
+    'renderedDigest': 'sha256:fdccada0f710e6659566907aa393a5b81245d13bcb76f6341b486ad4961d21e8',
+}
+
+
+def test_review_enables_only_the_fixed_policy_and_preserves_all_other_hashes():
+    assert json.loads(m.POLICY.read_text()) == REVIEWED_POLICY
+
 
 def fixture():
     owned={'f:spec':{'f:resources':{'f:osd':{'f:requests':{'f:cpu':{},'f:memory':{}},'f:limits':{'f:memory':{}}}}}}
@@ -176,7 +192,9 @@ def test_workflow_is_default_off_mutually_exclusive_and_uses_existing_identity()
     text='\n'.join(s.get('run','') for s in job['steps'])
     assert 'ssa_executor.py' not in text and 'force' not in text.replace('force_objects','')
     assert '--bundle-dir' in text
-    assert json.loads(m.POLICY.read_text())['executionApproved'] is False
+    inputs=workflow.get('on',workflow.get(True))['workflow_dispatch']['inputs']
+    assert inputs['execute']['default'] is False
+    assert json.loads(m.POLICY.read_text())['executionApproved'] is True
 
 
 @pytest.mark.parametrize('key,value', [('GITHUB_REF','refs/heads/feature'),('GITHUB_REPOSITORY','fork/storage-gitops'),
@@ -291,6 +309,8 @@ def test_real_local_api_metadata_only_lost_response_and_future_ssa():
 
 
 def test_unapproved_execution_never_acquires_writer_or_writes_journal(monkeypatch,tmp_path):
+    policy=json.loads(m.POLICY.read_text());policy['executionApproved']=False
+    policy_path=tmp_path/'closed-policy.json';policy_path.write_text(json.dumps(policy));monkeypatch.setattr(m,'POLICY',policy_path)
     monkeypatch.setattr(sys,'argv',['retirement','--bundle-dir',str(tmp_path)])
     monkeypatch.setenv('EXECUTE','true');monkeypatch.setenv('CLOUD_SSA_WRITER_PROTOCOL','shared-v1')
     monkeypatch.setattr(m,'guard_source',lambda command:'a'*40)
@@ -364,20 +384,35 @@ def test_delayed_unknown_request_never_competes_with_a_replayed_metadata_request
 
 def test_actual_workflow_execute_mode_reaches_closed_policy_without_any_command_or_lease(tmp_path):
     import os
+    import shutil
     workflow=yaml.safe_load((ROOT/'.github/workflows/ceph-static-release.yml').read_text())
     assert workflow['env']['EXECUTE']=='${{ inputs.execute }}'
     script=next(s['run'] for s in workflow['jobs']['retire-osd-memory-ownership']['steps']
                 if 'osd_memory_ownership.py --bundle-dir' in s.get('run',''))
-    # Use the real helper, real workflow shell and installed Python; no mocks of its mode gate.
+    # A copied actual helper keeps its production-relative false policy. Dependencies
+    # come from the real source via PYTHONPATH, without adding a policy override CLI.
+    fixture_root=tmp_path/'fixture';helper_dir=fixture_root/'operations/releases';helper_dir.mkdir(parents=True)
+    shutil.copyfile(ROOT/'operations/releases/osd_memory_ownership.py',helper_dir/'osd_memory_ownership.py')
+    closed=json.loads(m.POLICY.read_text());closed['executionApproved']=False
+    policy_path=helper_dir/'osd_memory_ownership_policy.json';policy_path.write_text(json.dumps(closed))
     sentinel=tmp_path/'command-called';bindir=tmp_path/'bin';bindir.mkdir()
     for name in ('kubectl','cosign','git'):
         path=bindir/name;path.write_text('#!/bin/sh\ntouch "'+str(sentinel)+'"\nexit 77\n');path.chmod(0o755)
-    env={**os.environ,'RUNNER_TEMP':str(tmp_path),'EXECUTE':'true',
+    env={**os.environ,'RUNNER_TEMP':str(tmp_path),'EXECUTE':'true','CLOUD_SSA_WRITER_PROTOCOL':'shared-v1',
+         'GITHUB_REPOSITORY':'strata-silica/storage-gitops','GITHUB_REF':'refs/heads/main',
+         'GITHUB_WORKFLOW_REF':m.WORKFLOW,'GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_SHA':'a'*40,
+         'EXECUTOR_AUDIENCE':'https://kube-api.re8ch.com/release-executor-ceph-runtime',
+         'PYTHONPATH':str(ROOT/'operations/releases'),
          'PATH':str(bindir)+':'+str(Path(sys.executable).parent)+':'+os.environ['PATH']}
-    result=subprocess.run(['bash','-euo','pipefail','-c',script],cwd=ROOT,env=env,capture_output=True,text=True)
+    result=subprocess.run(['bash','-euo','pipefail','-c',script],cwd=fixture_root,env=env,capture_output=True,text=True)
     assert result.returncode!=0 and not sentinel.exists()
     receipt=json.loads((tmp_path/'retirement-result.json').read_text())
     assert receipt=={'requestedMode':'execute','outcome':'failed','health':'unknown','application':'unknown'}
+    # Positive control: valid GitHub context reaches the first command when only
+    # this copied policy is opened. The sentinel returns 77 before any real call.
+    policy_path.write_text(json.dumps({**closed,'executionApproved':True}))
+    opened=subprocess.run(['bash','-euo','pipefail','-c',script],cwd=fixture_root,env=env,capture_output=True,text=True)
+    assert opened.returncode!=0 and sentinel.exists()
 
 
 @pytest.mark.parametrize('execute,protocol,expected_hold',[(False,'',False),(False,'shared-v1',False),
