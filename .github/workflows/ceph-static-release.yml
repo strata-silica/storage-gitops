@@ -2,6 +2,7 @@ name: ceph-static-release
 on:
   workflow_dispatch:
     inputs:
+      retire_osd_memory_ownership: {description: Preview the exact metadata-only legacy retirement; execution remains source-policy disabled, required: true, type: boolean, default: false}
       execute: {description: Explicitly apply the reviewed promoted bundle; false only verifies SSA admission, required: true, type: boolean, default: false}
       operation_id: {description: Optional legacy ReleaseOperation name; mutually exclusive with direct inputs, required: false, type: string}
       release: {description: Ceph release name for a direct cloud request, required: false, type: string}
@@ -17,7 +18,7 @@ env:
   CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   infra:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.retire_osd_memory_ownership
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release-executor-ceph-infra
@@ -268,7 +269,7 @@ jobs:
         retention-days: 30
         if-no-files-found: error
   accept:
-    if: inputs.execute && github.ref == 'refs/heads/main'
+    if: inputs.execute && github.ref == 'refs/heads/main' && !inputs.retire_osd_memory_ownership
     needs: [infra, runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -364,3 +365,58 @@ jobs:
           ${{ runner.temp }}/workflow-failure.json
         retention-days: 30
         if-no-files-found: ignore
+
+  retire-osd-memory-ownership:
+    if: github.ref == 'refs/heads/main' && inputs.retire_osd_memory_ownership
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release-executor-ceph-runtime
+    env:
+      EXECUTOR_ENVIRONMENT: release-executor-ceph-runtime
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+    - name: Reject unrelated operation inputs
+      env:
+        INPUTS_JSON: '${{ toJSON(inputs) }}'
+      run: |
+        python - <<'PYTHON'
+        import json, os
+        v = json.loads(os.environ['INPUTS_JSON'])
+        if v.get('action') != 'reconcile' or any(v.get(k) for k in ('operation_id', 'release', 'approved_digest', 'force_objects', 'approval_ref')):
+            raise SystemExit('retirement accepts no release, object, manager or operation override')
+        PYTHON
+    - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415
+      with: {version: v1.33.1}
+    - uses: fluxcd/flux2/action@dede56a8fdcd1e0edca28630a979a51415bb56f8
+      with: {version: '2.9.5'}
+    - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
+      with:
+        install-dir: ${{ runner.temp }}/cosign-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+    - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
+    - name: Acquire exact retirement runtime identity
+      env:
+        KUBE_API_CA_PEM: '${{ secrets.KUBE_API_CA_PEM }}'
+        KUBE_API_SERVER: https://kube-api.service.re8ch.com
+        EXECUTOR_AUDIENCE: https://kube-api.re8ch.com/release-executor-ceph-runtime
+      run: |
+        set -euo pipefail
+        export KUBECONFIG="$RUNNER_TEMP/retirement.kubeconfig"
+        python operations/releases/refresh_kubeconfig.py --initialize
+        echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
+        echo 'EXECUTOR_AUDIENCE=https://kube-api.re8ch.com/release-executor-ceph-runtime' >> "$GITHUB_ENV"
+    - name: Pull the one approved signed retirement context
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/retirement-bundle"
+        flux pull artifact oci://registry.re8ch.com/functions-shared/ceph-release-rook-ceph-cluster@sha256:142e83819c1b24948931d444f8381d4ed1344501ce73a320ae7d9a06add63345 --output "$RUNNER_TEMP/retirement-bundle"
+    - name: "${{ inputs.execute && 'Execute the exact metadata-only retirement' || 'Preview the exact metadata-only retirement' }}"
+      run: |
+        set -euo pipefail
+        python operations/releases/osd_memory_ownership.py --bundle-dir "$RUNNER_TEMP/retirement-bundle" > "$RUNNER_TEMP/retirement-result.json"
+    - uses: actions/upload-artifact@5d5d22a378d457d900a343ca3a7e9aa400d24efd
+      if: always()
+      with:
+        name: 'ceph-ownership-retirement-${{ github.run_id }}'
+        path: '${{ runner.temp }}/retirement-result.json'
+        if-no-files-found: error
+        retention-days: 30

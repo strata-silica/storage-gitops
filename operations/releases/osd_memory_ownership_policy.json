@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "executionApproved": false,
+  "objectUIDSha256": "f9f018b81c74b59244b07cdf4311c7df4bc5646d9f0c85ae878c46a0e0a3d2e2",
+  "originalSpecSha256": "953700b21b62fa4a014bd6c58e0c1327fce393f7c63703ee01123ab432ae20e1",
+  "legacyEntrySha256": "4703836013fe9c808bf8f03cca174d8a20d4f9f2325fbc84dd8be56b7ae37d65",
+  "bundleDigest": "sha256:142e83819c1b24948931d444f8381d4ed1344501ce73a320ae7d9a06add63345",
+  "bundleBuildSource": "a498de23e6255560542ae0a0afece1c52a92a9ca",
+  "contractDigest": "sha256:fa5cf1fea56b1b3149e78bcd658f163fa4a8fc6329fa11ecc60814474d44e9d0",
+  "payloadDigest": "sha256:7c9e07bd30b34748d730ffc0fb44054269e2cf23a97eaafbc3cf7e39e1096f90",
+  "renderedDigest": "sha256:fdccada0f710e6659566907aa393a5b81245d13bcb76f6341b486ad4961d21e8"
+}
