@@ -104,7 +104,7 @@ class RefreshKubeconfigTest(unittest.TestCase):
                                    '.github/workflows/ceph-static-release.yml').read_text())
         steps = [step for job in workflow['jobs'].values() for step in job.get('steps', [])
                  if 'refresh_kubeconfig.py --initialize' in step.get('run', '')]
-        self.assertEqual(len(steps), 3)
+        self.assertEqual(len(steps), 4)
         for step in steps:
             self.assertEqual(step['env']['KUBE_API_CA_PEM'], '${{ secrets.KUBE_API_CA_PEM }}')
             self.assertEqual(step['env']['KUBE_API_SERVER'], 'https://kube-api.service.re8ch.com')
