@@ -413,7 +413,7 @@ jobs:
       run: |
         set -euo pipefail
         python operations/releases/osd_memory_ownership.py --bundle-dir "$RUNNER_TEMP/retirement-bundle" > "$RUNNER_TEMP/retirement-result.json"
-    - uses: actions/upload-artifact@5d5d22a378d457d900a343ca3a7e9aa400d24efd
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       if: always()
       with:
         name: 'ceph-ownership-retirement-${{ github.run_id }}'
