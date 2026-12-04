@@ -40,6 +40,8 @@ def prepare(inputs: dict, *, run_id: str, actor: str, legacy: dict | None = None
     releases = list(yaml.safe_load_all((ROOT / 'clusters/re8ch/components/release-compat/ceph-static-releases.yaml').read_text()))
     release = next(item for item in releases if item and item['metadata']['name'] == name)
     contract = yaml.safe_load((ROOT / f'contracts/releases/ceph/{name}.yaml').read_text())
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}', release['spec'].get('bundleDigest', '')):
+        raise ValueError('Ceph release is pending signed bundle promotion')
     if release['spec']['contractDigest'] != digest(canonical(contract)):
         raise ValueError('Git release contract digest mismatch')
     if legacy is None:
@@ -60,6 +62,8 @@ def prepare(inputs: dict, *, run_id: str, actor: str, legacy: dict | None = None
         if inputs.get('force_objects'):
             resource['spec']['forceConflictObjects'] = json.loads(inputs['force_objects'])
     spec = resource['spec']
+    if inputs.get('execute') is not True and (spec.get('action') != 'reconcile' or spec.get('forceConflictObjects')):
+        raise ValueError('observation requires unforced reconcile')
     if spec['action'] not in ACTIONS or not re.fullmatch(r'sha256:[0-9a-f]{64}', spec['approvedDigest']):
         raise ValueError('invalid action or digest')
     if spec['contractDigest'] != release['spec']['contractDigest']:

@@ -112,3 +112,55 @@ class ApplyObserveTest(unittest.TestCase):
             ex.apply_only = True
             with self.assertRaises(executor.Rejected):
                 ex.reconcile(value, operation, path, root/'state', verify_signature=False)
+
+class DryRunOnlyTest(unittest.TestCase):
+    def test_admission_only_does_not_apply_or_accept_state(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            value, operation, path = prepare(root)
+            runner = Runner()
+            ex = executor.Executor(runner=runner, now=lambda: NOW)
+            ex.dry_run_only = True
+            ex.wait_healthy = lambda *args: self.fail('dry-run cannot accept health')
+            result = ex.reconcile(value, operation, path, root/'state', verify_signature=False)
+            self.assertEqual(result['outcome'], 'dry-run')
+            self.assertEqual(result['health']['status'], 'unknown')
+            kubectl = [argv for argv, _ in runner.calls if argv[0] == 'kubectl']
+            self.assertTrue(kubectl)
+            self.assertTrue(all('--dry-run=server' in argv for argv in kubectl))
+            self.assertIsNone(executor.Store(root/'state', 'demo').state())
+            self.assertIsNone(executor.Store(root/'state', 'demo').result(operation['operationId']))
+
+    def test_observation_rejects_state_actions_and_force(self):
+        for action, force in [('reset', []), ('suspend', []), ('rollback', []), ('force-reconcile', []), ('reconcile', ['apps/Deployment/demo/demo'])]:
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); value, operation, path = prepare(root)
+                operation['action'] = action
+                if force: operation['forceConflictObjects'] = force
+                runner = Runner(); ex = executor.Executor(runner=runner, now=lambda: NOW); ex.dry_run_only = True
+                with self.assertRaises(executor.Rejected): ex.reconcile(value, operation, path, root/'state', verify_signature=False)
+                self.assertEqual(runner.calls, [])
+
+    def test_cached_terminal_results_do_not_replace_fresh_admission(self):
+        for cached_outcome in ('healthy', 'failed'):
+            with self.subTest(cached_outcome=cached_outcome), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); value, operation, path = prepare(root)
+                if cached_outcome == 'healthy':
+                    initial = executor.Executor(runner=Runner(), now=lambda: NOW)
+                    result = initial.reconcile(value, operation, path, root/'state', verify_signature=False)
+                else:
+                    result = executor.cli_failure_result(operation, NOW.isoformat(), 'Rejected', 'server-side-dry-run', 'field-conflict')
+                store = executor.Store(root/'state', 'demo'); store.save_result(result)
+                before_state = store.state(); before_result = store.result(operation['operationId'])
+                runner = Runner(); ex = executor.Executor(runner=runner, now=lambda: NOW); ex.dry_run_only = True
+                proof = ex.reconcile(value, operation, path, root/'state')
+                self.assertEqual(proof['outcome'], 'dry-run')
+                self.assertEqual(proof['health']['status'], 'unknown')
+                self.assertTrue(any(argv[0] == 'cosign' for argv,_ in runner.calls))
+                self.assertTrue(any('--dry-run=server' in argv for argv,_ in runner.calls))
+                self.assertFalse(any(argv[0] == 'kubectl' and 'apply' in argv and '--dry-run=server' not in argv for argv,_ in runner.calls))
+                self.assertEqual(store.state(), before_state)
+                self.assertEqual(store.result(operation['operationId']), before_result)
+                ex.runner = Runner(conflict=True)
+                with self.assertRaises(executor.Rejected):
+                    ex.reconcile(value, operation, path, root/'state')

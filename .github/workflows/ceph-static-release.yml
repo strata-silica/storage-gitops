@@ -2,6 +2,7 @@ name: ceph-static-release
 on:
   workflow_dispatch:
     inputs:
+      execute: {description: Explicitly apply the reviewed promoted bundle; false only verifies SSA admission, required: true, type: boolean, default: false}
       operation_id: {description: Optional legacy ReleaseOperation name; mutually exclusive with direct inputs, required: false, type: string}
       release: {description: Ceph release name for a direct cloud request, required: false, type: string}
       action: {description: Bounded operation, required: true, default: reconcile, type: choice, options: [reconcile, force-reconcile, reset, suspend, resume, rollback]}
@@ -12,6 +13,7 @@ on:
 permissions: {contents: read, id-token: write, packages: read}
 concurrency: {group: ceph-runtime-operations, cancel-in-progress: false, queue: max}
 env:
+  EXECUTE: ${{ inputs.execute }}
   CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   infra:
@@ -91,8 +93,12 @@ jobs:
         cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
         set -euo pipefail
         args=()
+        mode_args=()
+        if [[ "$EXECUTE" != true ]]; then mode_args=(--dry-run-only); fi
         if [[ "$ACTION" != rollback ]]; then
-          for stage in crd-schema cluster-rbac; do
+          stages=(crd-schema cluster-rbac)
+          if [[ "$EXECUTE" != true ]]; then stages+=(storage-class); fi
+          for stage in "${stages[@]}"; do
             if jq -e --arg stage "$stage" '.stages[] | select(.name == $stage)' "$RUNNER_TEMP/bundle/bundle-metadata.json" >/dev/null; then
               args+=(--stage "$stage")
             fi
@@ -100,19 +106,23 @@ jobs:
         fi
         if ((${#args[@]})); then
           python operations/releases/ssa_executor.py --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
-            --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" "${args[@]}" --partial > "$RUNNER_TEMP/infra-result.json"
+            --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" "${args[@]}" --partial "${mode_args[@]}" > "$RUNNER_TEMP/infra-result.json"
         else
           jq -n --arg operation "$(jq -r .metadata.uid "$RUNNER_TEMP/operation-resource.json")" --arg release "$RELEASE" \
             '{apiVersion:"delivery.re8ch.com/stage-result/v1alpha1",operationId:$operation,releaseId:$release,stages:[],outcome:"healthy",health:{status:"healthy",reason:"bundle has no infra stages, or automatic rollback deliberately skips them"}}' \
             > "$RUNNER_TEMP/infra-result.json"
         fi
         python operations/releases/refresh_kubeconfig.py
-        if [[ -n "${{ inputs.operation_id }}" ]]; then
+        if [[ "$EXECUTE" == true && -n "${{ inputs.operation_id }}" ]]; then
           kubectl patch releaseoperation.delivery.re8ch.com "${{ inputs.operation_id }}" -n flux-system --subresource=status --type=merge \
             -p "$(jq -n --arg now "$(date -u +%FT%TZ)" '{status:{phase:"InfraApplied",infra:{finishedAt:$now,result:"healthy"}}}')"
         fi
         RE8CH_WRITER_BODY
-        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        if [[ "$EXECUTE" == true ]]; then
+          python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        else
+          bash -euo pipefail "$RUNNER_TEMP/shared-writer-body.sh"
+        fi
     - name: Preserve workflow failure evidence
       if: failure()
       run: |
@@ -186,6 +196,8 @@ jobs:
         cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
         set -euo pipefail
         args=()
+        mode_args=()
+        if [[ "$EXECUTE" != true ]]; then mode_args=(--dry-run-only); fi
         stages=(runtime)
         for stage in "${stages[@]}"; do
           if jq -e --arg stage "$stage" '.stages[] | select(.name == $stage)' "$RUNNER_TEMP/bundle/bundle-metadata.json" >/dev/null; then
@@ -198,7 +210,7 @@ jobs:
             executor_args+=(--current-bundle "$RUNNER_TEMP/current-bundle/release.bundle" --rollback-stage runtime)
           fi
           python operations/releases/ssa_executor.py --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
-            --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" "${executor_args[@]}" > "$RUNNER_TEMP/result.json"
+            --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" "${executor_args[@]}" "${mode_args[@]}" > "$RUNNER_TEMP/result.json"
         else
           jq -n --arg operation "$(jq -r .metadata.uid "$RUNNER_TEMP/operation-resource.json")" --arg release "$RELEASE" \
             '{apiVersion:"delivery.re8ch.com/stage-result/v1alpha1",operationId:$operation,releaseId:$release,stages:[],outcome:"healthy",health:{status:"healthy",reason:"bundle has no runtime stages"}}' \
@@ -206,16 +218,22 @@ jobs:
         fi
         python operations/releases/refresh_kubeconfig.py
         RE8CH_WRITER_BODY
-        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        if [[ "$EXECUTE" == true ]]; then
+          python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        else
+          bash -euo pipefail "$RUNNER_TEMP/shared-writer-body.sh"
+        fi
     - name: Apply Ceph custom-resource stage
       if: needs.infra.outputs.action == 'reconcile' || needs.infra.outputs.action == 'force-reconcile'
       env: {RELEASE: '${{ needs.infra.outputs.release }}'}
       run: |
         cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
         set -euo pipefail
+        mode_args=()
+        if [[ "$EXECUTE" != true ]]; then mode_args=(--dry-run-only); fi
         if jq -e '.stages[] | select(.name == "custom-resources")' "$RUNNER_TEMP/bundle/bundle-metadata.json" >/dev/null; then
           python operations/releases/ssa_executor.py --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
-            --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" --stage custom-resources --partial > "$RUNNER_TEMP/ceph-result.json"
+            --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" --stage custom-resources --partial "${mode_args[@]}" > "$RUNNER_TEMP/ceph-result.json"
         else
           jq -n --arg operation "$(jq -r .metadata.uid "$RUNNER_TEMP/operation-resource.json")" --arg release "$RELEASE" \
             '{apiVersion:"delivery.re8ch.com/stage-result/v1alpha1",operationId:$operation,releaseId:$release,stages:[],outcome:"healthy",health:{status:"healthy",reason:"bundle has no Ceph custom-resource stage"}}' \
@@ -223,7 +241,11 @@ jobs:
         fi
         python operations/releases/refresh_kubeconfig.py
         RE8CH_WRITER_BODY
-        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        if [[ "$EXECUTE" == true ]]; then
+          python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        else
+          bash -euo pipefail "$RUNNER_TEMP/shared-writer-body.sh"
+        fi
     - name: Observe Ceph health
       if: needs.infra.outputs.action == 'reconcile' || needs.infra.outputs.action == 'force-reconcile' || needs.infra.outputs.action == 'rollback'
       env: {RELEASE: '${{ needs.infra.outputs.release }}'}
@@ -244,6 +266,7 @@ jobs:
         retention-days: 30
         if-no-files-found: error
   accept:
+    if: inputs.execute && github.ref == 'refs/heads/main'
     needs: [infra, runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -293,6 +316,8 @@ jobs:
         python operations/releases/ceph_operation.py --resource "$RUNNER_TEMP/operation-resource.json" --static-release "$RUNNER_TEMP/static-release.json" \
           --contract "contracts/releases/ceph/${RELEASE}.yaml" --metadata "$RUNNER_TEMP/bundle/bundle-metadata.json" --state-dir "$RUNNER_TEMP/state" --output "$RUNNER_TEMP/operation.json"
         args=()
+        mode_args=()
+        if [[ "$EXECUTE" != true ]]; then mode_args=(--dry-run-only); fi
         if [[ "$ACTION" == rollback ]]; then
           args+=(--no-stage-apply --current-bundle "$RUNNER_TEMP/current-bundle/release.bundle" --rollback-stage runtime)
         elif [[ "$ACTION" == reconcile || "$ACTION" == force-reconcile ]]; then
@@ -309,14 +334,18 @@ jobs:
         python operations/releases/operation_materialize.py persist --state-dir "$RUNNER_TEMP/state" --release-id "$RELEASE" --result "$RUNNER_TEMP/result.json" --output "$RUNNER_TEMP/state-configmap-apply.json"
         kubectl apply --server-side --field-manager="re8ch-release-state/${RELEASE}" -f "$RUNNER_TEMP/state-configmap-apply.json"
         result="$(jq -c . "$RUNNER_TEMP/result.json")"; state="$(cat "$RUNNER_TEMP/state/state/${RELEASE}.json")"
-        if [[ -n "${{ inputs.operation_id }}" ]]; then
+        if [[ "$EXECUTE" == true && -n "${{ inputs.operation_id }}" ]]; then
           kubectl patch releaseoperation.delivery.re8ch.com "${{ inputs.operation_id }}" -n flux-system --subresource=status --type=merge -p "$(jq -n --argjson result "$result" '{status:{phase:"Succeeded",terminalResult:$result}}')"
         fi
-        if [[ -n "${{ inputs.operation_id }}" ]]; then
+        if [[ "$EXECUTE" == true && -n "${{ inputs.operation_id }}" ]]; then
           kubectl patch staticrelease.delivery.re8ch.com "$RELEASE" -n flux-system --subresource=status --type=merge -p "$(jq -n --argjson state "$state" '{status:{acceptedDigest:$state.appliedDigest,appliedDigest:$state.appliedDigest,healthyDigest:$state.healthyDigest,inventoryDigest:$state.inventoryDigest,currentOperation:$state.lastOperationId,suspended:($state.suspended // false),conditions:[{type:"Accepted",status:"True",reason:"SignatureVerified"},{type:"Applied",status:"True",reason:"SSAComplete"},{type:"Healthy",status:"True",reason:"HealthAcceptancePassed"}],history:[{chartName:$state.releaseId,digest:$state.appliedDigest,status:"deployed",version:$state.sequence}]}}')"
         fi
         RE8CH_WRITER_BODY
-        python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        if [[ "$EXECUTE" == true ]]; then
+          python operations/releases/shared_writer.py --contract "contracts/releases/ceph/${RELEASE}.yaml" "$RUNNER_TEMP/shared-writer-body.sh"
+        else
+          bash -euo pipefail "$RUNNER_TEMP/shared-writer-body.sh"
+        fi
     - name: Preserve workflow failure evidence
       if: failure()
       run: |

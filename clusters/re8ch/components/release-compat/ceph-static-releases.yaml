@@ -61,9 +61,9 @@ spec:
   renderer: helm
   targetCluster: re8ch
   targetNamespace: rook-ceph
-  contractDigest: sha256:b383d25290374275880c68c4683d1e49ad31ec030a111fdabd6dc7a2363297dc
+  contractDigest: sha256:4ffcd6652cfae663fff4c99e5bb1d6a845ec4c7a7568573c23bdf492be8ede72
   chartDigest: sha256:2c7c4bf4930318e2375c9e65eb763e5f5df8973da9e5db88dbc6383e79a2e314
-  valuesDigest: sha256:46725c7f29fd223a9ed9fc309148922b54ec7a156adf4f422bb0562ebe76727d
+  valuesDigest: sha256:fc858784b2360ba7ad2e808d32db548e1824dd4be7a029dc1f0a91d07c93376a
   bundleRepository: oci://registry.re8ch.com/functions-shared/ceph-release-rook-ceph-cluster
   dependencies:
   - rook-ceph
@@ -73,4 +73,3 @@ spec:
   - custom-resources
   - storage-class
   - health-acceptance
-  bundleDigest: sha256:42ba78abf655ff65ce65a4a38167debf0c310f37e3221350a9fbbc87ade9aaea

@@ -18,7 +18,7 @@ spec:
     chartOCI: oci://registry.re8ch.com/functions-shared/rook-ceph-cluster@sha256:7d745ffe8ca0189a4850951fc63526878d7187935b004a13043e2c685e3cb650
     values:
     - path: clusters/re8ch/components/rook-ceph/cluster-values.yaml
-      digest: sha256:6cc9353a22b080155ba9290624301f3e95c8fec2fe2d55a73eb7777892b84de9
+      digest: sha256:66215889c67d149732d538114bd980b2c26e9838dc8a44c7b9e03cf8f9bcc4bf
     - path: clusters/re8ch/components/rook-ceph/cluster-values-production-encrypted.yaml
       digest: sha256:4fd9c352e2712b5b68e5326570ee86c1ef8cc36f443f56d07c93740b724c6679
   provenance:
