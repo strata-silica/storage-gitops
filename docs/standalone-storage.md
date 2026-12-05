@@ -17,6 +17,14 @@ from `requirements-standalone.txt` in a virtual environment. Keep this repositor
 `operations/releases` and `schemas` directories together. No backend service or
 database deployment is required.
 
+The node runtime must permit processes to signal their peers within a container.
+Ubuntu 26.04 hosts with stacked AppArmor labels can hit
+[containerd #14485](https://github.com/containerd/containerd/issues/14485), causing
+PostgreSQL checkpoint/authentication failures and Go signal denials. Use a runtime
+or policy carrying the [exact stacked-peer fix](https://github.com/containerd/containerd/pull/14487)
+while retaining enforcement. Host runtime repair belongs to customer environment
+bootstrap, outside the storage executor's resource authority.
+
 Use an existing customer kube context, including its normal exec credential
 plugin if applicable. The API URL and kube-system namespace UID are checked
 against the reviewed installation before delivery. Credentials stay in the
