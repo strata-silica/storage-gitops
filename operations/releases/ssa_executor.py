@@ -297,6 +297,26 @@ class Executor:
         contract_digest = digest(canonical(contract))
         if operation["contractDigest"] != contract_digest:
             raise Rejected("contract digest mismatch")
+        replay_only = self.validate_provenance(contract, operation, state)
+        data = bundle_path.read_bytes()
+        payload_digest = digest(data)
+        if operation["bundle"]["payloadDigest"] != payload_digest:
+            raise Rejected("bundle payload digest mismatch")
+        manifest, objects = load_archive(bundle_path)
+        if manifest["releaseId"] != operation["releaseId"]:
+            raise Rejected("bundle is bound to another release")
+        if replay_only and manifest["contractDigest"] != contract_digest:
+            raise Rejected("replay identity cannot migrate the accepted contract; publish first")
+        if (operation["action"] != "rollback" and manifest["contractDigest"] != contract_digest
+                and not accepted_contract_migration(contract_digest, manifest, operation, state)):
+            raise Rejected("bundle is bound to another contract")
+        if manifest["inventoryDigest"] != operation["inventoryDigest"]:
+            raise Rejected("operation inventory differs from bundle")
+        if state and operation.get("previousApprovedDigest") != state["appliedDigest"] and not (self.dry_run_only and prior_result):
+            raise Rejected("previous approved digest mismatch")
+        return manifest, objects, request_digest
+
+    def validate_provenance(self, contract: dict, operation: dict, state: dict | None) -> bool:
         provenance = contract["spec"]["provenance"]
         github = operation["github"]
         if os.environ.get("EXECUTOR_AUDIENCE") and os.environ["EXECUTOR_AUDIENCE"] != github["audience"]:
@@ -323,23 +343,7 @@ class Executor:
         for key in ("signer", "issuer"):
             if operation["bundle"][key] != provenance[key]:
                 raise Rejected(f"bundle {key} is not authorized")
-        data = bundle_path.read_bytes()
-        payload_digest = digest(data)
-        if operation["bundle"]["payloadDigest"] != payload_digest:
-            raise Rejected("bundle payload digest mismatch")
-        manifest, objects = load_archive(bundle_path)
-        if manifest["releaseId"] != operation["releaseId"]:
-            raise Rejected("bundle is bound to another release")
-        if replay_only and manifest["contractDigest"] != contract_digest:
-            raise Rejected("replay identity cannot migrate the accepted contract; publish first")
-        if (operation["action"] != "rollback" and manifest["contractDigest"] != contract_digest
-                and not accepted_contract_migration(contract_digest, manifest, operation, state)):
-            raise Rejected("bundle is bound to another contract")
-        if manifest["inventoryDigest"] != operation["inventoryDigest"]:
-            raise Rejected("operation inventory differs from bundle")
-        if state and operation.get("previousApprovedDigest") != state["appliedDigest"] and not (self.dry_run_only and prior_result):
-            raise Rejected("previous approved digest mismatch")
-        return manifest, objects, request_digest
+        return replay_only
 
     def verify_signature(self, operation: dict) -> None:
         bundle = operation["bundle"]

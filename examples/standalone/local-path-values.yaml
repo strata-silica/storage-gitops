@@ -1,0 +1,23 @@
+# Review the explicit node/path map and storage policy before signing a release.
+fullnameOverride: storage-local
+image:
+  repository: docker.io/rancher/local-path-provisioner
+  tag: v0.0.38@sha256:fda898fc822433e0e6372c66eca1959c135d666a1677123782b6ce5364a2769c
+helperImage:
+  repository: docker.io/library/busybox
+  tag: stable@sha256:9db7b59979c38555a39def84a31fb98b5296952f9e3afd4f6f11f05b07adfab0
+storageClass:
+  name: storage-local
+  provisionerName: storage.gitops.pillars.dev/local-path
+  defaultClass: false
+  reclaimPolicy: Retain
+  volumeBindingMode: WaitForFirstConsumer
+configmap:
+  name: storage-local-config
+nodePathMap:
+  - node: REPLACE_WITH_REVIEWED_STORAGE_NODE
+    paths:
+      - /var/lib/storage-gitops/local
+resources:
+  requests: {cpu: 10m, memory: 24Mi}
+  limits: {memory: 96Mi}
