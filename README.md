@@ -15,6 +15,10 @@ Private workflow badges require repository access.
 
 Reviewed GitOps authority for RE8CH storage infrastructure.
 
+The [standalone storage entrypoint](docs/standalone-storage.md) uses a customer's
+own cluster identity, OCI registry and signing key without deploying
+`service-backend`. RE8CH-specific workflows remain its existing integration.
+
 GitHub authority: `strata-silica/storage-gitops`.
 
 This repository is in the **cutover-approved** phase and owns the bounded

@@ -43,6 +43,9 @@ def digest(value: bytes) -> str:
 
 def validate_schema(value: object, name: str) -> None:
     import jsonschema
+    if isinstance(value, dict) and value.get("apiVersion") == "storage.gitops.pillars.dev/v1alpha1":
+        name = {"StorageInstallation": "storage-installation.schema.json",
+                "StorageOperation": "storage-operation.schema.json"}.get(value.get("kind"), name)
     schema = json.loads((SCHEMAS / name).read_text(encoding="utf-8"))
     jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(value)
 
