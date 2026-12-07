@@ -1,0 +1,79 @@
+apiVersion: ceph.rook.io/v1
+kind: CephBlockPool
+metadata: {name: block-lab, namespace: rook-ceph-lab}
+spec:
+  replicated: {size: 1, requireSafeReplicaSize: false}
+  failureDomain: osd
+---
+apiVersion: ceph.rook.io/v1
+kind: CephFilesystem
+metadata: {name: files-lab, namespace: rook-ceph-lab}
+spec:
+  metadataPool:
+    replicated: {size: 1, requireSafeReplicaSize: false}
+  dataPools:
+    - name: data0
+      replicated: {size: 1, requireSafeReplicaSize: false}
+  preserveFilesystemOnDelete: true
+  metadataServer:
+    activeCount: 1
+    activeStandby: false
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 384Mi}
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: {name: storage-rbd-lab}
+provisioner: rook-ceph-lab.rbd.csi.ceph.com
+parameters:
+  clusterID: rook-ceph-lab
+  pool: block-lab
+  imageFormat: '2'
+  imageFeatures: layering
+  csi.storage.k8s.io/provisioner-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/provisioner-secret-namespace: rook-ceph-lab
+  csi.storage.k8s.io/controller-expand-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/controller-expand-secret-namespace: rook-ceph-lab
+  csi.storage.k8s.io/node-stage-secret-name: rook-csi-rbd-node
+  csi.storage.k8s.io/node-stage-secret-namespace: rook-ceph-lab
+  csi.storage.k8s.io/fstype: ext4
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: {name: storage-cephfs-lab}
+provisioner: rook-ceph-lab.cephfs.csi.ceph.com
+parameters:
+  clusterID: rook-ceph-lab
+  fsName: files-lab
+  pool: files-lab-data0
+  csi.storage.k8s.io/provisioner-secret-name: rook-csi-cephfs-provisioner
+  csi.storage.k8s.io/provisioner-secret-namespace: rook-ceph-lab
+  csi.storage.k8s.io/controller-expand-secret-name: rook-csi-cephfs-provisioner
+  csi.storage.k8s.io/controller-expand-secret-namespace: rook-ceph-lab
+  csi.storage.k8s.io/node-stage-secret-name: rook-csi-cephfs-node
+  csi.storage.k8s.io/node-stage-secret-namespace: rook-ceph-lab
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+---
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata: {name: storage-cephfs-snap-lab}
+driver: rook-ceph-lab.cephfs.csi.ceph.com
+deletionPolicy: Delete
+parameters:
+  clusterID: rook-ceph-lab
+  csi.storage.k8s.io/snapshotter-secret-name: rook-csi-cephfs-provisioner
+  csi.storage.k8s.io/snapshotter-secret-namespace: rook-ceph-lab
+---
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata: {name: storage-rbd-snap-lab}
+driver: rook-ceph-lab.rbd.csi.ceph.com
+deletionPolicy: Delete
+parameters:
+  clusterID: rook-ceph-lab
+  csi.storage.k8s.io/snapshotter-secret-name: rook-csi-rbd-provisioner
+  csi.storage.k8s.io/snapshotter-secret-namespace: rook-ceph-lab

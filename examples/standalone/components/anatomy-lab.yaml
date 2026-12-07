@@ -1,0 +1,47 @@
+scope:
+  name: customer-storage-lab
+  manifestStore:
+    type: Kubernetes
+    uri: ''
+    credentialRef: ''
+storage:
+  backends:
+    - name: files
+      type: CephFS
+      storageClassName: storage-cephfs-lab
+      durability: NodeLocal
+      capabilities: [ReadWriteMany, Snapshot, Clone]
+      reclaimPolicyExpectation: Delete
+      healthProvider: rook-ceph
+stateClasses:
+  - name: workspace
+    componentKind: Filesystem
+    backendRef: files
+    required: true
+    defaultSize: 64Mi
+    accessModes: [ReadWriteMany]
+integrations:
+  rookCeph: {enabled: true, namespace: rook-ceph-lab, filesystemName: files-lab}
+  opensandbox: {enabled: false}
+  steelBrowser: {enabled: false}
+images:
+  policy: {registryAuthority: customer-owned}
+  catalog: []
+observer:
+  image: docker.io/library/storage-anatomy-observer:lab@sha256:c51235ddbd3caa4ef8e766b2f2383228285fc1a835a5fe83e5866c2923efcc28
+canary:
+  enabled: true
+  namespace: runtime-anatomy-canary
+  storageClassName: storage-cephfs-lab
+  volumeSnapshotClassName: anatomy-cephfs-lab
+  size: 64Mi
+
+nameOverride: runtime-anatomy
+fullnameOverride: runtime-anatomy-runtime-anatomy
+snapshotBackend:
+  driver: rook-ceph-lab.cephfs.csi.ceph.com
+  deletionPolicy: Delete
+  clusterID: rook-ceph-lab
+  namespace: rook-ceph-lab
+  secretName: rook-csi-cephfs-provisioner
+  durability: NodeLocal

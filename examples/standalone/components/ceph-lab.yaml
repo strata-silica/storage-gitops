@@ -1,0 +1,41 @@
+apiVersion: ceph.rook.io/v1
+kind: CephCluster
+metadata: {name: storage-lab, namespace: rook-ceph-lab}
+spec:
+  dataDirHostPath: /opt/storage-gitops-lab/rook-pilot/data
+  cephVersion: {image: quay.io/ceph/ceph:v20.2.0, allowUnsupported: true}
+  mon: {count: 1, allowMultiplePerNode: true}
+  mgr: {count: 1, allowMultiplePerNode: true}
+  network:
+    connections:
+      requireMsgr2: true
+      encryption: {enabled: true}
+  dashboard: {enabled: false}
+  crashCollector: {disable: true}
+  monitoring: {enabled: false}
+  resources:
+    mon:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+    mgr:
+      requests: {cpu: 50m, memory: 256Mi}
+      limits: {memory: 768Mi}
+    osd:
+      requests: {cpu: 50m, memory: 1Gi}
+      limits: {memory: 1536Mi}
+    prepareosd:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 768Mi}
+  storage:
+    useAllNodes: false
+    useAllDevices: false
+    nodes:
+      - name: CUSTOMER_OSD_NODE
+        devices: [{name: /dev/loop0}]
+  cephConfig:
+    global:
+      osd_pool_default_size: '1'
+      osd_pool_default_min_size: '1'
+      mon_allow_pool_size_one: 'true'
+    osd:
+      osd_memory_target: '1073741824'

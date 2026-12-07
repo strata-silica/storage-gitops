@@ -1,0 +1,10 @@
+allowLoopDevices: true
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 384Mi}
+ceph-csi-operator:
+  controllerManager:
+    manager:
+      resources:
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {memory: 192Mi}

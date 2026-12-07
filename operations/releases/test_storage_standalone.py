@@ -26,6 +26,17 @@ def portable():
 
 
 class StandaloneTest(unittest.TestCase):
+    def test_helm_namespace_defaults_never_rewrite_explicit_or_guess_custom_scope(self):
+        from storage import helm_documents
+        output = helm_documents('apiVersion: v1\nkind: ServiceAccount\nmetadata: {name: reader}\n', 'customer')
+        self.assertEqual(output[0]['metadata']['namespace'], 'customer')
+        explicit = helm_documents('apiVersion: v1\nkind: ServiceAccount\nmetadata: {name: reader, namespace: another}\n', 'customer')
+        self.assertEqual(explicit[0]['metadata']['namespace'], 'another')
+        with self.assertRaises(Rejected):
+            helm_documents('apiVersion: example.test/v1\nkind: Unrecognized\nmetadata: {name: resource}\n', 'customer')
+        cluster = helm_documents('apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata: {name: reader}\n', 'customer')
+        self.assertNotIn('namespace', cluster[0]['metadata'])
+
     def test_native_contract_does_not_require_github_or_re8ch_manager(self):
         validate_schema(portable(), 'release-contract.schema.json')
         legacy = contract()
