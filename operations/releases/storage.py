@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -14,9 +15,20 @@ import uuid
 import yaml
 
 from ssa_executor import Executor, Rejected, Store, atomic_json, cli_failure_result, load_archive, utc_now
-from unified_bundle import canonical, compile_bundle, digest, object_identity, validate_schema
+from unified_bundle import CLUSTER_SCOPED, api_group, canonical, compile_bundle, digest, object_identity, validate_schema
 
 API = 'storage.gitops.pillars.dev/v1alpha1'
+PRODUCT_VERSION = '0.1.0-candidate.1'
+
+
+def product_version():
+    # Bind the executed delivery code, not a reporting workflow's current HEAD.
+    root = Path(__file__).resolve().parent
+    paths = sorted(root.glob('*.py')) + sorted((root.parent.parent / 'schemas').glob('*.json'))
+    source = hashlib.sha256()
+    for path in paths:
+        source.update(path.name.encode() + b'\0' + path.read_bytes() + b'\0')
+    return PRODUCT_VERSION + '+' + source.hexdigest()[:12]
 
 
 def run(argv, **kwargs):
@@ -39,6 +51,32 @@ def installation(path):
     if value['spec']['lifecycle']['prune']:
         raise Rejected('standalone delivery never prunes storage')
     return value
+
+
+def helm_documents(rendered, namespace):
+    """Apply Helm's release namespace to known namespaced objects only.
+
+    Explicit namespaces are never rewritten. Custom scope must be supplied by a
+    CRD in this chart; unknown omitted scope fails closed rather than guessed.
+    """
+    documents = [item for item in yaml.safe_load_all(rendered) if item]
+    namespaced = {
+        ('core', kind) for kind in ('ServiceAccount', 'Service', 'ConfigMap', 'Secret',
+          'PersistentVolumeClaim', 'Pod', 'ResourceQuota', 'LimitRange', 'Endpoints')}
+    namespaced |= {('apps', kind) for kind in ('Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet')}
+    namespaced |= {('batch', kind) for kind in ('Job', 'CronJob')}
+    namespaced |= {('rbac.authorization.k8s.io', kind) for kind in ('Role', 'RoleBinding')}
+    for item in documents:
+        if item.get('kind') == 'CustomResourceDefinition' and item.get('spec', {}).get('scope') == 'Namespaced':
+            namespaced.add((item['spec']['group'], item['spec']['names']['kind']))
+    for item in documents:
+        metadata = item.setdefault('metadata', {})
+        if metadata.get('namespace') or item['kind'] in CLUSTER_SCOPED:
+            continue
+        if (api_group(item['apiVersion']), item['kind']) not in namespaced:
+            raise Rejected('omitted namespace requires a known namespaced resource or chart CRD')
+        metadata['namespace'] = namespace
+    return documents
 
 
 def state_name(value):
@@ -162,6 +200,14 @@ def persist(ex, original, root, result, receipt):
         data['accepted-state.json'] = canonical(accepted).decode()
     data['last-result.json'] = canonical(result).decode()
     data['last-receipt.json'] = canonical(receipt).decode()
+    if result.get('outcome') == 'applied':
+        # Failed writes/observations never refresh the last successful delivery.
+        finished = dt.datetime.fromisoformat(result['finishedAt'].replace('Z', '+00:00'))
+        declaration = {'apiVersion': 'storage.gitops.pillars.dev/runtime-report/v1',
+                       'storageVersion': product_version(), 'outcome': 'applied',
+                       'verification': 'not_inferred',
+                       'observedHour': finished.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:00Z')}
+        data['runtime-report.json'] = canonical(declaration).decode()
     if original:
         patch = {'metadata': {'resourceVersion': original['metadata']['resourceVersion']}, 'data': data}
         ex.command(['kubectl', 'patch', 'configmap', name, '-n', namespace,
@@ -251,8 +297,8 @@ def initialize(args):
         values.append({'path': str(resolved.relative_to(args.output.parent.resolve())),
                        'digest': digest(resolved.read_bytes())})
         argv.extend(['--values', str(resolved)])
-    rendered = checked(argv)
-    documents = [item for item in yaml.safe_load_all(rendered) if item]
+    documents = helm_documents(checked(argv), args.namespace)
+    rendered = yaml.safe_dump_all(documents, sort_keys=False).encode()
     identities = sorted(object_identity(item) for item in documents)
     chart = yaml.safe_load(checked(['helm', 'show', 'chart', str(args.chart)]))
     kubectl = ['kubectl', '--context', args.context]
@@ -277,7 +323,7 @@ def initialize(args):
                                                        'PersistentVolumeClaim', 'StorageClass', 'CephCluster',
                                                        'CephBlockPool', 'CephFilesystem']}}}
     # Validate source and resource bounds before writing even a proposed contract.
-    compile_bundle(value, rendered.encode())
+    compile_bundle(value, rendered)
     atomic_json(args.output, value)
     print(json.dumps({'outcome': 'proposed', 'contractDigest': digest(canonical(value)),
                       'objects': len(documents), 'reviewRequired': True}))
@@ -297,7 +343,7 @@ def build(args):
         if digest(path.read_bytes()) != item['digest']:
             raise Rejected('values digest mismatch')
         argv.extend(['--values', str(path)])
-    rendered = checked(argv).encode()
+    rendered = yaml.safe_dump_all(helm_documents(checked(argv), spec['target']['namespace']), sort_keys=False).encode()
     bundle, metadata = compile_bundle(value, rendered)
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / 'release.bundle').write_bytes(bundle)

@@ -1,0 +1,24 @@
+apiVersion: ceph.rook.io/v1
+kind: CephObjectStore
+metadata: {name: objects-lab, namespace: rook-ceph-lab}
+spec:
+  metadataPool:
+    failureDomain: osd
+    replicated: {size: 1, requireSafeReplicaSize: false}
+  dataPool:
+    failureDomain: osd
+    replicated: {size: 1, requireSafeReplicaSize: false}
+  preservePoolsOnDelete: true
+  gateway:
+    port: 80
+    instances: 1
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+---
+apiVersion: ceph.rook.io/v1
+kind: CephObjectStoreUser
+metadata: {name: storage-probe, namespace: rook-ceph-lab}
+spec:
+  store: objects-lab
+  displayName: Storage integration canary

@@ -1,0 +1,22 @@
+operatorConfig:
+  namespace: rook-ceph-lab
+  driverSpecDefaults:
+    imageSet: {name: rook-csi-operator-image-set-configmap}
+    snapshotPolicy: volumeSnapshot
+    nodePlugin:
+      kubeletDirPath: /var/lib/kubelet
+    controllerPlugin: {replicas: 1}
+drivers:
+  rbd:
+    enabled: true
+    name: rook-ceph-lab.rbd.csi.ceph.com
+    snapshotPolicy: volumeSnapshot
+    controllerPlugin: {replicas: 1}
+  cephfs:
+    enabled: true
+    name: rook-ceph-lab.cephfs.csi.ceph.com
+    snapshotPolicy: volumeSnapshot
+    kernelMountOptions: {ms_mode: secure}
+    controllerPlugin: {replicas: 1}
+  nfs: {enabled: false}
+  nvmeof: {enabled: false}

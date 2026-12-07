@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "publicStatusBase": "https://strata-silica.github.io/storage-gitops/customer-status",
+  "customers": [
+    {
+      "id": "re8ch",
+      "name": "RE8CH",
+      "relationship": "customer",
+      "products": [
+        "rook-ceph",
+        "ceph-csi",
+        "data-storage"
+      ],
+      "intentRoot": "clusters/re8ch",
+      "delivery": {
+        "repository": "strata-silica/storage-gitops",
+        "workflow": "ceph-static-release.yml",
+        "branch": "main",
+        "deliveryJobPrefix": "infra",
+        "staleAfterHours": 36
+      }
+    },
+    {
+      "id": "lumora-lab",
+      "name": "Lumora Lab",
+      "relationship": "qualification-lab",
+      "products": [
+        "storage-gitops",
+        "local-path",
+        "rook-ceph",
+        "ceph-csi",
+        "runtime-anatomy",
+        "harbor"
+      ],
+      "delivery": {
+        "repository": "strata-silica/storage-gitops",
+        "workflow": "storage-static-release.yml",
+        "branch": "main",
+        "deliveryJobPrefix": "not-a-production-delivery",
+        "staleAfterHours": 36
+      },
+      "intentRoot": "examples/standalone",
+      "usage": {
+        "cluster": "lumora-lab",
+        "environment": "release-customer-report-lumora-lab",
+        "transport": "ssh",
+        "staleAfterHours": 24
+      }
+    }
+  ]
+}

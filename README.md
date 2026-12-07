@@ -27,6 +27,20 @@ also cutover-approved for the three locked Ceph releases. Cluster mutation
 remains gated by protected Environments, exact GitHub OIDC claims and contract
 allowlists.
 
+## Customer installations
+
+| Customer | Native installation receipt | Live usage | Scoped legacy Ceph delivery |
+| --- | --- | --- | --- |
+| RE8CH | [![RE8CH receipt](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-native.svg)](https://strata-silica.github.io/storage-gitops/#customers) | [![RE8CH usage](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-usage.svg)](customers/USAGE.md) | [![RE8CH legacy](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-delivery.svg)](https://github.com/strata-silica/storage-gitops/actions/workflows/ceph-static-release.yml) |
+| Lumora Lab | [![Lumora receipt](https://strata-silica.github.io/storage-gitops/customer-status/lumora-lab-native.svg)](https://strata-silica.github.io/storage-gitops/#customers) | [![Lumora usage](https://strata-silica.github.io/storage-gitops/customer-status/lumora-lab-usage.svg)](customers/USAGE.md) | Qualification lab; no production replay claim |
+
+Customers and product scopes are declared in [customers/customers.json](customers/customers.json).
+Native apply, functional qualification, usage freshness and existing Actions
+replay are separate. Reporting is opt-in; off, missing and stale reports never
+become installation success. See the [usage contract](customers/USAGE.md) and
+[component qualification runbook](docs/component-qualification.md). Third-party
+contracts link upstream; our tests cover product-owned behavior and integration.
+
 ## Intended scope
 
 - Rook and Ceph control-plane declarations, CSI, pools, filesystems and object stores
