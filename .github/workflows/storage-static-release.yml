@@ -214,7 +214,7 @@ jobs:
           if [[ "$REVIEWED_TAKEOVER" == true ]]; then
             if [[ "$RELEASE_MODE" != publish ]]; then exit 1; fi
             case "$RELEASE_ID" in
-              main-data-storage-harbor) takeover_object=apps/Deployment/harbor/harbor-proxy ;;
+              main-data-storage-harbor) takeover_object=core/ConfigMap/harbor/strata-harbor-api-cors ;;
               main-data-storage-cloud-disk) takeover_object=apps/Deployment/cloud-disk/cloud-disk ;;
               main-data-storage-toolhive-system) takeover_object=toolhive.stacklok.dev/MCPServer/toolhive-system/cloud-disk-mcp ;;
               main-data-storage-ops) takeover_object=apps/Deployment/ops/cloudbeaver ;;
