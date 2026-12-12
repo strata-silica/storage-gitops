@@ -116,6 +116,6 @@ class InfrastructureInterfaces(unittest.TestCase):
         installer=importlib.util.module_from_spec(spec);spec.loader.exec_module(installer)
         with tempfile.TemporaryDirectory() as prefix:
             executable=installer.install(ROOT,prefix)
-            self.assertEqual(subprocess.check_output([str(executable),'--version'],text=True).strip(),'storagectl 1.2.0')
+            self.assertEqual(subprocess.check_output([str(executable),'--version'],text=True).strip(),'storagectl 1.2.1')
             data=subprocess.check_output([str(executable),'rclone','schema'])
             self.assertEqual(json.loads(data)['openapi'],'3.0.3')

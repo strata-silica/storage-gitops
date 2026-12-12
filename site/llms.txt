@@ -1,0 +1,15 @@
+# Strata Silica Storage GitOps
+
+> Supplier-managed Kubernetes storage. RE8CH is an invited customer.
+
+- [English](https://strata-silica.github.io/storage-gitops/)
+- [简体中文](https://strata-silica.github.io/storage-gitops/zh/)
+- [API reference](https://strata-silica.github.io/storage-gitops/api-reference/)
+- [Storage control](https://strata-silica.github.io/storage-gitops/api/control/openapi.json)
+- [Storage operations](https://strata-silica.github.io/storage-gitops/api/console/openapi.json)
+- [Local application grants](https://strata-silica.github.io/storage-gitops/api/app/openapi.json)
+- [Installation](https://github.com/strata-silica/storage-gitops/blob/main/docs/standalone-storage.md)
+- [Runtime evidence](https://github.com/strata-silica/storage-gitops/wiki)
+- [Verified releases](https://github.com/strata-silica/storage-gitops/releases)
+
+Use customer-authorized endpoints. Historical evidence cannot establish current health.

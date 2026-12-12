@@ -218,7 +218,7 @@ def main(argv=None):
         import workflow_cli
         return workflow_cli.main(arguments[1:])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', action='version', version='storagectl 1.2.0')
+    parser.add_argument('--version', action='version', version='storagectl 1.2.1')
     commands = parser.add_subparsers(dest='service', required=True)
     commands.add_parser("history",help="Inspect local HOT CHECK evidence")
     commands.add_parser("app",help="Authorize live Redis and ComfyUI operations")

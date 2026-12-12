@@ -1,15 +1,21 @@
 name: Storage customer reconcile
 on:
-  schedule:
-    - cron: '17 1 * * *'
+
   workflow_dispatch:
     inputs:
+      version: {type: string, required: false}
+      revision:
+        description: Exact main commit for a published version
+        type: string
       customer:
         description: Reviewed invited customer ID, or all
         type: string
         default: all
 permissions:
   contents: read
+concurrency:
+  group: storage-invited-install
+  cancel-in-progress: false
 jobs:
   plan:
     if: github.ref == 'refs/heads/main'
@@ -18,11 +24,27 @@ jobs:
       matrix: '${{ steps.plan.outputs.matrix }}'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {fetch-depth: 0}
       - run: python3 -m pip install --disable-pip-version-check 'PyYAML>=6.0.2'
+      - name: Reject stale requests
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: test -z "$REVISION" || test "$REVISION" = "$GITHUB_SHA"
       - id: plan
         env:
           CUSTOMER: '${{ inputs.customer || ''all'' }}'
-        run: echo "matrix=$(python3 operations/customers/reconcile_plan.py --customer "$CUSTOMER")" >> "$GITHUB_OUTPUT"
+          VERSION: ${{ inputs.version }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$VERSION" ]]; then
+            test "$REVISION" = "$GITHUB_SHA"
+            test "$(git rev-parse "refs/tags/$VERSION^{commit}")" = "$GITHUB_SHA"
+            matrix=$(python3 operations/customers/version_plan.py "$CUSTOMER" "$VERSION")
+          else
+            matrix=$(python3 operations/customers/reconcile_plan.py --customer "$CUSTOMER")
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
   reconcile:
     needs: plan
     strategy:
@@ -34,6 +56,7 @@ jobs:
     permissions:
       contents: read
       actions: write
+      checks: read
     steps:
       - name: Run the supplier's existing protected writer and wait for evidence
         env:
@@ -46,8 +69,10 @@ jobs:
         run: |
           set -euo pipefail
           # gh returns the dispatched run URL; no second runtime writer or poller.
-          url=$(printf '%s' "$INPUTS" | gh workflow run "$WORKFLOW" --ref main --json)
+          request=$(jq -c --arg sha "$GITHUB_SHA" '. + {expected_revision:$sha}' <<< "$INPUTS")
+          url=$(printf '%s' "$request" | gh workflow run "$WORKFLOW" --ref main --json)
           run_id="${url##*/}"
           [[ "$run_id" =~ ^[0-9]+$ ]]
           printf '%s %s: %s\n' "$CUSTOMER" "$RELEASE" "$url" >> "$GITHUB_STEP_SUMMARY"
+          test "$(gh run view "$run_id" --json headSha --jq .headSha)" = "$GITHUB_SHA"
           gh run watch "$run_id" --exit-status --interval 20

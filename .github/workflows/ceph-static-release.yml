@@ -2,6 +2,7 @@ name: ceph-static-release
 on:
   workflow_dispatch:
     inputs:
+      expected_revision: {description: Reject stale release dispatch, type: string, required: false}
       retire_osd_memory_ownership: {description: Preview the exact metadata-only legacy retirement; execution remains source-policy disabled, required: true, type: boolean, default: false}
       execute: {description: Explicitly apply the reviewed promoted bundle; false only verifies SSA admission, required: true, type: boolean, default: false}
       operation_id: {description: Optional legacy ReleaseOperation name; mutually exclusive with direct inputs, required: false, type: string}
@@ -26,6 +27,9 @@ jobs:
       release: ${{ steps.operation.outputs.release }}
       action: ${{ steps.operation.outputs.action }}
     steps:
+    - name: Pin customer release
+      env: {EXPECTED: "${{ inputs.expected_revision }}"}
+      run: test -z "$EXPECTED" || test "$EXPECTED" = "$GITHUB_SHA"
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
     - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415
       with: {version: v1.33.1}
