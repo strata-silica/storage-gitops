@@ -13,11 +13,12 @@ receipt dispatch and governance checks do not replace runtime health verificatio
 Private workflow badges require repository access.
 <!-- gitops-status:end -->
 
-Reviewed GitOps authority for RE8CH storage infrastructure.
+Independent storage delivery product with RE8CH as a customer integration.
 
 The [standalone storage entrypoint](docs/standalone-storage.md) uses a customer's
 own cluster identity, OCI registry and signing key without deploying
-`service-backend`. RE8CH-specific workflows remain its existing integration.
+`service-backend`. Its reproducible product package excludes customer policies
+and cluster configuration. RE8CH-specific workflows remain its existing integration.
 
 GitHub authority: `strata-silica/storage-gitops`.
 

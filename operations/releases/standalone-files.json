@@ -1,0 +1,14 @@
+[
+  "operations/releases/storage.py",
+  "operations/releases/ssa_executor.py",
+  "operations/releases/ssa_compare.py",
+  "operations/releases/existing_objects.py",
+  "operations/releases/unified_bundle.py",
+  "schemas/storage-installation.schema.json",
+  "schemas/storage-operation.schema.json",
+  "schemas/release-bundle-manifest.schema.json",
+  "schemas/release-accepted-state.schema.json",
+  "schemas/release-operation-result.schema.json",
+  "requirements-standalone.txt",
+  "docs/standalone-storage.md"
+]

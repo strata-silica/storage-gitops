@@ -28,8 +28,6 @@ from typing import Callable
 
 import yaml
 
-from main_domain_profile import profiles, replay_provenance
-from ceph_execution_profile import is_runtime_operation
 from unified_bundle import canonical, digest, object_identity, validate_schema
 from existing_objects import bind_existing, ExistingObjectError, resource_version_conflict
 
@@ -38,6 +36,21 @@ PROTECTED_KINDS = {"Namespace", "CustomResourceDefinition", "PersistentVolume", 
 READY_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job"}
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 CONTRACT_MIGRATIONS = Path(__file__).with_name("accepted-contract-migrations.json")
+
+
+def profiles():
+    from main_domain_profile import profiles as customer_profiles
+    return customer_profiles()
+
+
+def replay_provenance(contract):
+    from main_domain_profile import replay_provenance as customer_replay
+    return customer_replay(contract)
+
+
+def is_runtime_operation(contract, operation):
+    from ceph_execution_profile import is_runtime_operation as customer_runtime
+    return customer_runtime(contract, operation)
 
 
 def accepted_contract_migration(contract_digest: str, manifest: dict, operation: dict, state: dict | None) -> bool:
@@ -188,6 +201,16 @@ class Executor:
         self.failure_stage = "initialization"
         self.failure_detail = "unspecified"
 
+    # Customer integrations supply identity policy; portable delivery overrides it.
+    def replay_provenance(self, contract):
+        return replay_provenance(contract)
+
+    def is_runtime_operation(self, contract, operation):
+        return is_runtime_operation(contract, operation)
+
+    def accepted_contract_migration(self, contract_digest, manifest, operation, state):
+        return accepted_contract_migration(contract_digest, manifest, operation, state)
+
     def actions_kube_token(self) -> str | None:
         request_url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
         request_token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
@@ -308,7 +331,7 @@ class Executor:
         if replay_only and manifest["contractDigest"] != contract_digest:
             raise Rejected("replay identity cannot migrate the accepted contract; publish first")
         if (operation["action"] != "rollback" and manifest["contractDigest"] != contract_digest
-                and not accepted_contract_migration(contract_digest, manifest, operation, state)):
+                and not self.accepted_contract_migration(contract_digest, manifest, operation, state)):
             raise Rejected("bundle is bound to another contract")
         if manifest["inventoryDigest"] != operation["inventoryDigest"]:
             raise Rejected("operation inventory differs from bundle")
@@ -323,9 +346,9 @@ class Executor:
             raise Rejected("operation audience differs from the actual OIDC execution audience")
         github_fields = ("repository", "workflow", "ref", "environment", "audience")
         publisher = all(github[key] == provenance[key] for key in github_fields)
-        replay = replay_provenance(contract)
+        replay = self.replay_provenance(contract)
         replay_only = not publisher and replay is not None and all(github[key] == replay[key] for key in github_fields)
-        if not publisher and not replay_only and not is_runtime_operation(contract, operation):
+        if not publisher and not replay_only and not self.is_runtime_operation(contract, operation):
             mismatch = next(key for key in github_fields if github[key] != provenance[key])
             raise Rejected(f"GitHub {mismatch} is not authorized")
         if replay_only:
@@ -612,7 +635,7 @@ class Executor:
         if self.dry_run_only and (operation["action"] != "reconcile" or operation.get("forceConflictObjects")):
             raise Rejected("dry-run requires unforced reconcile")
         self.failure_stage = "runtime-authorization"
-        runtime_only = is_runtime_operation(contract, operation)
+        runtime_only = self.is_runtime_operation(contract, operation)
         if runtime_only and (finalize or not selected_stages
                 or not selected_stages <= {"runtime", "custom-resources"}
                 or not rollback_stages <= {"runtime"}
@@ -698,7 +721,7 @@ class Executor:
                     "approvedDigest": operation["bundle"]["digest"], "outcome": "dry-run",
                     "stages": [stage["name"] for stage in stages],
                     "health": {"status": "unknown", "reason": "SSA admission accepted; no mutation or health acceptance"}}
-        replay = replay_provenance(contract)
+        replay = self.replay_provenance(contract)
         compare = replay and operation["github"]["workflow"] == replay["workflow"]
         if compare:
             self.failure_stage = "compare-managed-fields"
