@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import time
 from types import SimpleNamespace
@@ -33,7 +34,10 @@ def verify(credential,evidence,sbom_out,timeout=600):
         if time.monotonic()>=deadline:raise ValueError('native analysis did not complete before deadline')
         time.sleep(2)
     args.accept='application/json'
-    raw=request(args,base+'/additions/sbom');payload=json.loads(raw)
+    sbom_digest=sbom.get('sbom_digest','')
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}',sbom_digest):raise ValueError('native SBOM accessory digest is missing')
+    sbom_base=base.rsplit('/',1)[0]+'/'+sbom_digest
+    raw=request(args,sbom_base+'/additions/sbom');payload=json.loads(raw)
     if payload.get('spdxVersion'):kind='spdxjson'
     elif payload.get('bomFormat')=='CycloneDX':kind='cyclonedx'
     else:raise ValueError('unsupported native SBOM report format')
