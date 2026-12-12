@@ -44,7 +44,6 @@ class Tests(unittest.TestCase):
 
     def test_bucket(self):
         from types import SimpleNamespace
-        import subprocess
 
         entries = {}
 
@@ -53,9 +52,13 @@ class Tests(unittest.TestCase):
                 return json.dumps(dict(Name="store", Root="mybucket")).encode()
             if cmd == "listremotes":
                 return b"store: s3\n"
-            if cmd == "lsjson":
-                if args[0] not in entries:
-                    raise subprocess.CalledProcessError(4, cmd)
+            if cmd == "lsf":
+                path = (
+                    args[0]
+                    + ("/" if not args[0].endswith(":") else "")
+                    + args[2].lstrip("/")
+                )
+                return b"present" if path in entries else b""
             elif cmd == "cat":
                 return entries[args[0]]
             elif cmd == "copyto":

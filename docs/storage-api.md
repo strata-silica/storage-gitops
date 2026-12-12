@@ -76,3 +76,33 @@ storagectl doctor --hot-check --service harbor --harbor-url "$REGISTRY" --projec
 RBD creates a 4 MiB image and expands it to 8 MiB. CephFS uses the gateway cephfs remote. Rclone uses a named configured remote. Both overwrite a unique file. RGW requires boto3, an HTTPS endpoint, a private S3 principal with bucket and object CRUD, and no default object retention. Harbor checks project label CRUD using HARBOR_ROBOT_USER and HARBOR_ROBOT_PASSWORD. OCI transfers and supply chain verification run separately in the supplier smoke workflow.
 
 For actual OCI CRUD use `storagectl doctor --hot-check --service artifact --harbor-url "$REGISTRY" --project "$PROJECT"`. Run this in the supplier smoke project with repository list/pull/push and artifact read/delete. The check pushes two uniquely labelled manifests to one random tag in storage-interface-smoke, checks both digest and tag reads, deletes only those two digests and confirms both digests and the tag are absent. The supervised Harbor operator job also exercises project label CRUD. It removes its temporary project robot after the checks.
+
+## External bucket and byte buffer checks
+
+Use an existing S3-compatible bucket with permission to create, replace, read and delete probe objects. The installer does not create external buckets. Select either a configured bucket alias or an S3 remote plus an explicit bucket. Check retention and versioning first. Absence is verified in the current namespace, without purging historic versions or delete markers.
+
+```sh
+storagectl doctor --hot-check --service bucket --context "$CONTEXT" --remote "$BUCKET_ALIAS"
+storagectl doctor --hot-check --service bucket --context "$CONTEXT" --remote "$S3_REMOTE" --bucket "$BUCKET"
+storagectl doctor --hot-check --service ram
+storagectl doctor --hot-check --service vram --gpu-index 0
+```
+
+The bucket check verifies the resolved S3 backend, writes two binary versions of a random object, reads both, restores each to a new file on the cephfs remote, compares bytes and records SHA-256. It removes the probe and restored files. A failed or unknown cleanup requires checking both the reported name with suffix .bin and its .restore mirror.
+
+Run the buffer command on the target machine. It accepts one JSON object per line and returns one response per line. A session owns its allocations until delete or EOF. RAM uses zeroed byte arrays. GPU mode requires an OpenCL GPU and its driver on the host. It never falls back to CPU. Device allocations are released through OpenCL. The driver controls physical page reuse. A unified-memory device shares physical RAM.
+
+```sh
+storagectl buffer --device opencl:0 <<'JSON'
+{"op":"create","name":"a","size":4096}
+{"op":"write","name":"a","offset":16,"base64_data":"YWJj"}
+{"op":"read","name":"a","offset":16,"size":3}
+{"op":"copy","source":"a","name":"b"}
+{"op":"sha256","name":"b"}
+{"op":"list"}
+{"op":"delete","name":"a"}
+{"op":"delete","name":"b"}
+JSON
+```
+
+Use --device ram for CPU memory. Size and offset are in bytes. Per session the limit is 128 buffers totalling 64 MiB, with 1 MiB per read or write. Operations accept only session-local names. Other processes, arbitrary addresses and shared device handles are outside the interface.

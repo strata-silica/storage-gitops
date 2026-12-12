@@ -172,13 +172,12 @@ class Bucket(Files):
         self.receipts = []
 
     def missing(self, path):
-        try:
-            self.run("lsjson", path, "--stat")
-        except subprocess.CalledProcessError as exc:
-            if exc.returncode in (3, 4):
-                return True
-            raise
-        return False
+        # S3 stat can return a virtual directory for a missing key.
+        parent = self.root if path == self.obj else "cephfs:"
+        key = self.name + (".bin" if path == self.obj else ".restore")
+        return not self.run(
+            "lsf", parent, "--include", "/" + key, "--max-depth", "1"
+        ).strip()
 
     def absent(self):
         return self.missing(self.obj) and self.missing(self.mirror)
