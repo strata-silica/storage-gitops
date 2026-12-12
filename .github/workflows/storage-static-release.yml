@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       contract: {description: Reviewed main-domain ReleaseContract path, type: string, required: true}
+      expected_accepted_digest: {description: Optional exact accepted digest precondition for reconcile, type: string, default: ''}
       reuse_digest: {description: Reuse an existing signed digest without rebuilding, type: string, default: ''}
       reuse_source_commit: {description: Exact certified build commit with identical contract and flat source, type: string, default: ''}
       reviewed_takeover: {description: Force only the reviewed existing storage object in this signed contract, type: boolean, default: false}
@@ -34,8 +35,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2'
       - name: Validate artifact reuse selection
-        env: {MODE: '${{ inputs.mode }}', REUSE_DIGEST: '${{ inputs.reuse_digest }}', REUSE_SOURCE_COMMIT: '${{ inputs.reuse_source_commit }}'}
+        env: {MODE: '${{ inputs.mode }}', EXPECTED_ACCEPTED_DIGEST: '${{ inputs.expected_accepted_digest }}', REUSE_DIGEST: '${{ inputs.reuse_digest }}', REUSE_SOURCE_COMMIT: '${{ inputs.reuse_source_commit }}'}
         run: |
+          if [[ -n "$EXPECTED_ACCEPTED_DIGEST" ]]; then
+            [[ "$MODE" == reconcile && "$EXPECTED_ACCEPTED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          fi
           if [[ "$MODE" == reset ]]; then
             [[ -n "$REUSE_DIGEST" && -n "$REUSE_SOURCE_COMMIT" ]] || exit 1
           fi
@@ -184,6 +188,7 @@ jobs:
           TARGET_NAMESPACE: '${{ needs.validate.outputs.namespace }}'
           RELEASE_MODE: '${{ inputs.mode }}'
           REVIEWED_TAKEOVER: '${{ inputs.reviewed_takeover }}'
+          EXPECTED_ACCEPTED_DIGEST: '${{ inputs.expected_accepted_digest }}'
         run: |
           cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
@@ -197,6 +202,9 @@ jobs:
             OCI_REFERENCE="$(jq -r .reference "$RUNNER_TEMP/accepted-bundle.json")"
             OCI_DIGEST="$(jq -r .digest "$RUNNER_TEMP/accepted-bundle.json")"
           fi
+          if [[ -n "$EXPECTED_ACCEPTED_DIGEST" && "$EXPECTED_ACCEPTED_DIGEST" != "$OCI_DIGEST" ]]; then
+            echo "Accepted digest changed; reject stale reconcile signal before SSA" >&2; exit 1
+          fi
           immutable="${OCI_REFERENCE#oci://}@${OCI_DIGEST}"
           cosign verify --certificate-identity '${{ needs.validate.outputs.signer }}' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
@@ -206,6 +214,7 @@ jobs:
           if [[ "$REVIEWED_TAKEOVER" == true ]]; then
             if [[ "$RELEASE_MODE" != publish ]]; then exit 1; fi
             case "$RELEASE_ID" in
+              main-data-storage-harbor) takeover_object=apps/Deployment/harbor/harbor-proxy ;;
               main-data-storage-cloud-disk) takeover_object=apps/Deployment/cloud-disk/cloud-disk ;;
               main-data-storage-toolhive-system) takeover_object=toolhive.stacklok.dev/MCPServer/toolhive-system/cloud-disk-mcp ;;
               main-data-storage-ops) takeover_object=apps/Deployment/ops/cloudbeaver ;;
