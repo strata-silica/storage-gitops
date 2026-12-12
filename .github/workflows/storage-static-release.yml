@@ -2,6 +2,7 @@ name: storage-static-release
 on:
   workflow_dispatch:
     inputs:
+      status_only: {type: boolean, default: false, description: Read workload readiness without any delivery}
       expected_revision: {description: Reject stale release dispatch, type: string, required: false}
       contract: {description: Reviewed main-domain ReleaseContract path, type: string, required: true}
       expected_accepted_digest: {description: Optional exact accepted digest precondition for reconcile, type: string, default: ''}
@@ -21,7 +22,7 @@ env:
   CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   validate:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.status_only
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {contents: read}
@@ -54,7 +55,7 @@ jobs:
         env: {CONTRACT: '${{ inputs.contract }}'}
         run: python operations/releases/main_domain_profile.py --contract "$CONTRACT" --github-output "$GITHUB_OUTPUT"
   compile-sign:
-    if: github.ref == 'refs/heads/main' && inputs.mode != 'reconcile'
+    if: github.ref == 'refs/heads/main' && !inputs.status_only && inputs.mode != 'reconcile'
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -131,7 +132,7 @@ jobs:
         with: {name: 'main-domain-release-${{ github.run_id }}', path: main-domain-release-evidence.json, retention-days: 30, if-no-files-found: error}
   execute:
     if: >-
-      always() && !cancelled() && inputs.execute && github.ref == 'refs/heads/main' &&
+      always() && !cancelled() && !inputs.status_only && inputs.execute && github.ref == 'refs/heads/main' &&
       needs.validate.result == 'success' &&
       ((inputs.mode == 'reconcile' && needs.compile-sign.result == 'skipped') ||
       (inputs.mode != 'reconcile' && needs.compile-sign.result == 'success'))
@@ -274,3 +275,31 @@ jobs:
         if: always()
         continue-on-error: true
         with: {name: 'main-domain-release-result-${{ github.run_id }}', path: "${{ runner.temp }}/result.json\n${{ runner.temp }}/deployment-receipt.json\n${{ runner.temp }}/observation.json\n${{ runner.temp }}/workflow-failure.json", retention-days: 30, if-no-files-found: warn}
+
+  observe:
+    if: github.ref == 'refs/heads/main' && inputs.status_only && !inputs.execute
+    permissions: {contents: read, id-token: write}
+    environment: release-executor-data-storage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415
+        with: {version: v1.33.1}
+      - run: python -m pip install 'PyYAML>=6.0.2' 'jsonschema>=4.23'
+      - name: Read invited workloads
+        env:
+          KUBECONFIG: ${{ runner.temp }}/status.kubeconfig
+          KUBE_API_CA_PEM: ${{ secrets.KUBE_API_CA_PEM }}
+          KUBE_API_SERVER: https://kube-api.service.re8ch.com
+          EXECUTOR_AUDIENCE: https://kube-api.re8ch.com/release-executor-data-storage
+          DOMAIN: data-storage
+        run: |
+          python operations/releases/refresh_kubeconfig.py --initialize
+          python operations/customers/status.py "$DOMAIN"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: re8ch-status-data-storage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: status.json
+          if-no-files-found: error
