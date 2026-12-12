@@ -105,5 +105,6 @@ assert runtime_profile["contracts"] == static_releases
 assert runtime_profile["execution"]["repository"] == "strata-silica/storage-gitops"
 print("Ceph compiler and split executor identities are bound to storage-gitops")
 
-assert "--server=https://kube-api.service.re8ch.com" in compiler_workflow
-assert "10.181.22.147:6443" not in compiler_workflow
+for customer_dependency in ("kube-api.", "registry.re8ch.com", "protected_harbor_mirror.py", "KUBE_API_CA"):
+    assert customer_dependency not in compiler_workflow, customer_dependency
+print("Supplier compilation and signing have no customer cluster or registry dependency")

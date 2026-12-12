@@ -267,7 +267,7 @@ def outputs() -> dict[Path, str]:
                 "spec": {"releaseID": entry["name"], "renderer": "helm", "targetCluster": "re8ch",
                          "targetNamespace": entry["namespace"], "contractDigest": digest(canonical(contract)),
                          "chartDigest": entry["sha256"], "valuesDigest": digest(canonical(entry["values"])),
-                         "bundleRepository": f'oci://registry.re8ch.com/functions-shared/ceph-release-{entry["name"]}',
+                         "bundleRepository": f'oci://ghcr.io/strata-silica/storage-gitops-release/{entry["name"]}',
                          "dependencies": entry.get("dependsOn", []),
                          "stages": [stage["name"] for stage in contract["spec"]["lifecycle"]["stages"]]},
             })

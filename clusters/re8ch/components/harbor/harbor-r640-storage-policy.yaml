@@ -1,0 +1,42 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: harbor-r640-storage.re8ch.com
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments"]
+  matchConditions:
+    - name: harbor-namespace
+      expression: object.metadata.namespace == 'harbor'
+  validations:
+    - expression: >-
+        has(object.spec.template.spec.nodeSelector) &&
+        object.spec.template.spec.nodeSelector['kubernetes.io/hostname'] == 'r640'
+      message: Harbor deployments must be pinned to r640.
+    - expression: >-
+        !has(object.spec.template.spec.volumes) ||
+        object.spec.template.spec.volumes.all(v,
+          !has(v.persistentVolumeClaim) ||
+          (object.metadata.name in ['harbor-registry', 'harbor-registryctl'] &&
+           v.name == 'harbor-data' &&
+           v.persistentVolumeClaim.claimName == 'harbor-registry-cephfs'))
+      message: Only the reviewed Harbor registry data volume may use the staged CephFS claim.
+    - expression: >-
+        !has(object.spec.template.spec.volumes) ||
+        object.spec.template.spec.volumes.all(v,
+          !has(v.hostPath) ||
+          v.hostPath.path.startsWith('/var/lib/rancher/harbor/'))
+      message: Harbor hostPath storage must remain under /var/lib/rancher/harbor/.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: harbor-r640-storage.re8ch.com
+spec:
+  policyName: harbor-r640-storage.re8ch.com
+  validationActions: [Deny]

@@ -1,0 +1,67 @@
+{
+  "apiVersion": "gitops.suppliers/v1alpha1",
+  "kind": "SupplierBoundary",
+  "supplier": "strata-silica",
+  "sourceRepository": "strata-silica/storage-gitops",
+  "interfacePath": "schemas/storage-installation.schema.json",
+  "customerDataOwner": "customer",
+  "configurationCustody": "supplier-service-installation;customer-cluster-binding",
+  "runtimeActivation": "supplier-owned-delivery-with-explicit-infrastructure-binding",
+  "infrastructureConsumption": {
+    "provider": "re8ch",
+    "resourceClass": "metal-machine-cluster",
+    "installationRoot": "clusters/re8ch"
+  },
+  "serviceAuthority": [
+    "rook-ceph",
+    "ceph-csi",
+    "harbor",
+    "rclone-storage"
+  ],
+  "excludedServices": [
+    "identity",
+    "billing",
+    "networking",
+    "agent-runtime",
+    "application-databases",
+    "database-admin-ui"
+  ],
+  "sourceImport": {
+    "repository": "re8ch/service-backend",
+    "revision": "6c08b401a292f58a9f0d2e33c4268018f4644a66",
+    "files": {
+      "clusters/re8ch/components/harbor/harbor-registry-app.yaml": "sha256:12b58af62551b579ae2b9893cb865a08c9fe7e2e6b1efed63329ae0a7291a724",
+      "clusters/re8ch/components/harbor/harbor-registry-oss-esa-image-patch.yaml": "sha256:400975f7dba8ad811f5eb80d5f83c195f53e6e76413929df3117cedeeaa630c3",
+      "clusters/re8ch/components/harbor/harbor-trivy-adapter.yaml": "sha256:17c148e0c5dd872035971d2dd9422d616a4bfff03f286ea7ceac39735c3dd13a",
+      "clusters/re8ch/components/harbor/harbor-r640-storage-policy.yaml": "sha256:38fc4f32c2278bcf016d463a8ddaf19978541f65c9214ca8e61b54f2fc182fed",
+      "clusters/re8ch/components/harbor/harbor-cluster-storage-stage.yaml": "sha256:a75f9dfaec665dfc9f0e846177cff365155aa0157a2753133f3a9577ffda29a9",
+      "clusters/re8ch/components/storage-fabric/Chart.lock": "sha256:0be748e1857a90af629e45bb25c355e53bb68732b5ad754699fad301fae80a3d",
+      "clusters/re8ch/components/storage-fabric/Chart.yaml": "sha256:94ba3db56e551ab19b4c6c3b7b695cdd0958e1301694ebf7d5a6763483c53f35",
+      "clusters/re8ch/components/storage-fabric/charts/csi-driver-rclone-0.5.0.tgz": "sha256:97cbecd67d68e9dc660e5e0706fead2476ae3266ea6ca745a5eadb92e5138acb",
+      "clusters/re8ch/components/storage-fabric/templates/_helpers.tpl": "sha256:6340cfaa5272b716eb5a0c95929457aa9a747d1fb7a5d6546727df97b75f3e9c",
+      "clusters/re8ch/components/storage-fabric/templates/inventory-configmap.yaml": "sha256:da19b07b8c4e727d0997e2cb2d639a9818e9fa5704a8ebdf9240da6f0442d543",
+      "clusters/re8ch/components/storage-fabric/templates/managed-datasets.yaml": "sha256:ec672cb688561727c193842b2513ac99b16fa95a5533b3b241f21b9c49cd43dd",
+      "clusters/re8ch/components/storage-fabric/templates/object-mounts.yaml": "sha256:d26a7a935b7e595bda814d8e987ca813a9830bf586dccb7e3d1ffc8968c73a91",
+      "clusters/re8ch/components/storage-fabric/templates/r640-storageclass.yaml": "sha256:af3cc4a1b04370e6cb2b7e2e52440579fb5487c09c1876adfe785d584887d41b",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/Chart.yaml": "sha256:86b435b4c6bacac0c16c3a504fc6c48dd01a9d5ee3751930f1f6454d960baec6",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/dashboards/grafana-dashboard.json": "sha256:8f110bf5dcab7263152c6e77d45522b44c5a30c805b30afe8720a3a990b162e1",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/NOTES.txt": "sha256:ccaea226888c7dfe81f420ddd22b78f84018ffc29479c86878f40e1a738ed917",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/_helpers.tpl": "sha256:0af59f7e4b3981ce54f7568b6e47ee48cd24b709385ab934d106f4b529aba197",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/csi-rclone-controller.yaml": "sha256:d28cac11e65214a0ebada5a02fda0236672e9a78dd50ed8e02aea6be61404d49",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/csi-rclone-driverinfo.yaml": "sha256:ab8f91c36fc7a8251077ae825de753040af477c25c0b776647262cddabb283d9",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/csi-rclone-grafana-dashboard.yaml": "sha256:c398883cbc605405943049198e9c55fdcc2803e26785f7de076cc4dbe3b8bb6d",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/csi-rclone-node-rc-service.yaml": "sha256:b6e5440f3cdbb937d8325258bc44bdb782ffac97f3c8d56e8c52620806fefd22",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/csi-rclone-node-service.yaml": "sha256:c8d2a3ec574b2eb92cd76988c0aa39baac3c51b528d88a7220c512b1c84017b9",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/csi-rclone-node-servicemonitor.yaml": "sha256:d51d8fb95c6d4deca68d33fb892d337656015248cdc6c4100236f8281aa4eb7f",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/csi-rclone-node.yaml": "sha256:a4b38c2fd4fb920c76dc053fbd165bceee42cdab5d85f827e36868b20baba80f",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/rbac-csi-rclone.yaml": "sha256:d3970c6ad52ae76fc1bac9bb0483cc50271dc860250dc3c7adee90ed6ae65840",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/storageclass.yaml": "sha256:61085cc019871b71a8b7dd40e35dfa27f44c0ded45542437fa355d178749501a",
+      "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/values.yaml": "sha256:9750e763bf86b02f05d8bf95ce5f6764b0fba483d00645916a8a9d6d3b1dbbd5",
+      "clusters/re8ch/components/storage-fabric/values.yaml": "sha256:3a4016fad355c1b745a799dfa60fc07331a06f6406ac7a42ca98f50abda733da"
+    }
+  },
+  "installationIsPlatformTenant": false,
+  "crossSupplierSuccessDependency": false,
+  "writer": "bounded-cloud-ssa",
+  "customerReporting": "public-customer-name-and-scoped-execution-health-evidence"
+}

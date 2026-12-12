@@ -39,3 +39,38 @@ jobs:
           path: dist/
           retention-days: 30
           if-no-files-found: error
+  publish-installer:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: authority
+    runs-on: ubuntu-24.04
+    permissions: {contents: read, packages: write, id-token: write}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: strata-storage-${{ github.sha }}
+          path: dist
+      - uses: fluxcd/flux2/action@dede56a8fdcd1e0edca28630a979a51415bb56f8
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with: {version: '2.9.5'}
+      - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: '${{ github.actor }}'
+          password: '${{ secrets.GITHUB_TOKEN }}'
+      - name: Publish and sign supplier installer without customer storage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          reference="oci://ghcr.io/strata-silica/storage-gitops-installer"
+          flux push artifact "${reference}:sha-${GITHUB_SHA}" --path dist --reproducible \
+            --source "https://github.com/${GITHUB_REPOSITORY}" --revision "main@sha1:${GITHUB_SHA}" \
+            --output json > "$RUNNER_TEMP/installer-oci.json"
+          digest="$(jq -er .digest "$RUNNER_TEMP/installer-oci.json")"
+          immutable="${reference#oci://}@${digest}"
+          cosign sign --yes "$immutable"
+          cosign verify --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/validate.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
+          echo "Installer: ${reference}@${digest}" >> "$GITHUB_STEP_SUMMARY"

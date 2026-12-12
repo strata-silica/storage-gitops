@@ -34,3 +34,23 @@ class CephHealthTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class IndependentHealthTest(unittest.TestCase):
+    def test_rook_observation_does_not_gate_on_other_release_csi_or_ceph(self):
+        deployments = {'items': [{'metadata': {'name': name}, 'spec': {'replicas': 1},
+                                  'status': {'readyReplicas': 1}}
+                                 for name in ('rook-ceph-operator', 'ceph-csi-controller-manager')]}
+        with mock.patch.object(ceph_health, 'command', return_value=deployments) as command:
+            evidence = ceph_health.inspect('rook-ceph')
+        self.assertEqual(evidence['ownedDeployments'], 2)
+        command.assert_called_once()
+
+    def test_observation_records_failure_without_reclassifying_execution(self):
+        import io,json
+        for observe, expected in ((True,0),(False,1)):
+            argv=['ceph_health.py','--release','rook-ceph']+(['--observe'] if observe else [])
+            output=io.StringIO()
+            with mock.patch.object(sys,'argv',argv), mock.patch.object(sys,'stdout',output), \
+                    mock.patch.object(ceph_health,'inspect',side_effect=SystemExit('deployment not ready: fixture')):
+                self.assertEqual(ceph_health.main(),expected)
+            self.assertEqual(json.loads(output.getvalue())['health']['status'],'degraded')

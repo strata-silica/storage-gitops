@@ -12,10 +12,10 @@ spec:
   renderer: helm
   targetCluster: re8ch
   targetNamespace: rook-ceph
-  contractDigest: sha256:83f38c4b2405a334fbb9e1a802905170e207049c52ccc81c92620b69c0cf465c
+  contractDigest: sha256:98b2d0e5bee4d0b81334802e6649f59397b61026a63abf079e9d03fd735b356d
   chartDigest: sha256:95bd3966bcf36b383b88e1996132642057e8fe4bc133b9681092c4ddec4dd0b2
   valuesDigest: sha256:e33cbbcaf8b86acc8be5c3b6fb6639276b99f18126249e8bc13531128089d563
-  bundleRepository: oci://registry.re8ch.com/functions-shared/ceph-release-rook-ceph
+  bundleRepository: oci://ghcr.io/strata-silica/storage-gitops-release/rook-ceph
   dependencies: []
   stages:
   - crd-schema
@@ -36,10 +36,10 @@ spec:
   renderer: helm
   targetCluster: re8ch
   targetNamespace: rook-ceph
-  contractDigest: sha256:fd96d98c84260a4d0035d455db9e470935e3d9737bed826cdaeaa5fa1a15007a
+  contractDigest: sha256:28de2f393df80b51195c2e2ed7d25f1f3ae538b282c44dc5abc7b6e8b095ee21
   chartDigest: sha256:76a1787baa7d62232eb073ab8260a455a016c02b59aae584a47be6791f05994b
   valuesDigest: sha256:c5aa40d30d12e66e1c79fac912f968fbefedf07fa3a7d27c3d995750b2af45ab
-  bundleRepository: oci://registry.re8ch.com/functions-shared/ceph-release-ceph-csi-drivers
+  bundleRepository: oci://ghcr.io/strata-silica/storage-gitops-release/ceph-csi-drivers
   dependencies:
   - rook-ceph
   stages:
@@ -61,10 +61,10 @@ spec:
   renderer: helm
   targetCluster: re8ch
   targetNamespace: rook-ceph
-  contractDigest: sha256:fa5cf1fea56b1b3149e78bcd658f163fa4a8fc6329fa11ecc60814474d44e9d0
+  contractDigest: sha256:d618818d445d2a619789406553dab2e89972015cdfe9739ed9f9a11e70bed958
   chartDigest: sha256:2c7c4bf4930318e2375c9e65eb763e5f5df8973da9e5db88dbc6383e79a2e314
   valuesDigest: sha256:fc858784b2360ba7ad2e808d32db548e1824dd4be7a029dc1f0a91d07c93376a
-  bundleRepository: oci://registry.re8ch.com/functions-shared/ceph-release-rook-ceph-cluster
+  bundleRepository: oci://ghcr.io/strata-silica/storage-gitops-release/rook-ceph-cluster
   dependencies:
   - rook-ceph
   - ceph-csi-drivers

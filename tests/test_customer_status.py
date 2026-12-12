@@ -24,3 +24,43 @@ class StatusEvidenceTests(unittest.TestCase):
         self.assertEqual(status.classify(run, [{'name': 'infra', 'conclusion': 'skipped'}], now, 36, 'infra'), 'manual')
         self.assertEqual(status.classify(run, [{'name': 'runtime', 'conclusion': 'success'}], now, 36, 'infra'), 'manual')
         self.assertEqual(status.classify(run, [{'name': 'infra', 'conclusion': 'success'}], now, 36, 'infra'), 'delivered')
+
+class DeploymentReceiptTests(unittest.TestCase):
+    def test_dry_run_or_missing_durable_acceptance_never_becomes_deployment(self):
+        import sys
+        sys.path.insert(0, str(ROOT/'operations/customers'))
+        import deployment_receipts as receipts
+        run = {'path':'.github/workflows/ceph-static-release.yml','head_branch':'main',
+               'event':'workflow_dispatch','status':'completed','head_sha':'a'*40,'id':123}
+        result = {'releaseId':'rook-ceph','outcome':'dry-run','approvedDigest':'sha256:'+'b'*64,
+                  'finishedAt':'2026-12-12T00:00:00Z'}
+        with self.assertRaises(ValueError):
+            receipts.summarize(run,result,None)
+        result['outcome']='applied'
+        with self.assertRaises(ValueError):
+            receipts.summarize(run,result,None)
+        result['acceptedDigest']=result['approvedDigest']
+        summary=receipts.summarize(run,result,{'release':'rook-ceph',
+            'health':{'status':'degraded'},'observedAt':'2026-12-12T01:00:00Z'})
+        self.assertEqual(summary['execution'],'applied')
+        self.assertEqual(summary['health']['status'],'degraded')
+        self.assertEqual(summary['functionalAcceptance'],'not-inferred')
+        for field,value in [('head_branch','unreviewed'),('path','.github/workflows/validate.yml')]:
+            wrong={**run,field:value}
+            with self.assertRaises(ValueError):
+                receipts.summarize(wrong,result,None)
+
+
+    def test_durable_readback_refuses_other_operation_or_digest(self):
+        import sys,json
+        sys.path.insert(0, str(ROOT/'operations/customers'))
+        import deployment_receipts as receipts
+        result={'releaseId':'rook-ceph','operationId':'op-a','outcome':'applied',
+                'approvedDigest':'sha256:'+'a'*64}
+        state={'releaseId':'rook-ceph','lastOperationId':'op-a',
+               'acceptedDigest':result['approvedDigest'],'appliedDigest':result['approvedDigest']}
+        value=receipts.verify_state(result,{'data':{'accepted-state.json':json.dumps(state)}})
+        self.assertEqual(value['acceptedDigest'],result['approvedDigest'])
+        state['lastOperationId']='old-op'
+        with self.assertRaises(ValueError):
+            receipts.verify_state(result,{'data':{'accepted-state.json':json.dumps(state)}})
