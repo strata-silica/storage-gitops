@@ -1,7 +1,7 @@
 {
   "contracts": {
     "rook-ceph": "sha256:8467e450cf73369d14808e388ba5271ec277fd7c26351b1fde4860a13bff81af",
-    "ceph-csi-drivers": "sha256:cb303c132cf64745d9070a2ea86b4c83d163e1eac1b069650e733536c7537bcd",
+    "ceph-csi-drivers": "sha256:849274551cbda4e6dda8360dcf6f5a16dcd78e8897cbd0000bf2f2d31819e42a",
     "rook-ceph-cluster": "sha256:67ae5658123676d20857c032edba74e61fdb1d0e9cc4b5ce6d71bd9a083cce77"
   },
   "execution": {

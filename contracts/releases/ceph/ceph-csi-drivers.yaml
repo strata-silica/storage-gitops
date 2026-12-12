@@ -18,7 +18,7 @@ spec:
     chartOCI: oci://ghcr.io/strata-silica/storage-gitops-chart/ceph-csi-drivers@sha256:8004553d51ae3759ce34f2230de36704b66203f1714a6a0502f7f22cddbfa1ad
     values:
     - path: clusters/re8ch/components/rook-ceph/csi-drivers-values.yaml
-      digest: sha256:f824aacc91ba148a4c0a0b96d584c177abd3e072855a827bee171d13b081744d
+      digest: sha256:3161d1bf2f66cdd753e8fbd903946e93eeea7eb3a5b3a7996295f757d077fa67
   provenance:
     repository: strata-silica/storage-gitops
     workflow: .github/workflows/ceph-static-release.yml
