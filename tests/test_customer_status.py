@@ -64,3 +64,19 @@ class DeploymentReceiptTests(unittest.TestCase):
         state['lastOperationId']='old-op'
         with self.assertRaises(ValueError):
             receipts.verify_state(result,{'data':{'accepted-state.json':json.dumps(state)}})
+
+
+    def test_file_service_receipt_requires_its_own_reviewed_producer(self):
+        import sys
+        sys.path.insert(0,str(ROOT/'operations/customers'))
+        import deployment_receipts as receipts
+        run={'path':'.github/workflows/storage-static-release.yml','head_branch':'main',
+             'event':'workflow_dispatch','status':'completed','head_sha':'a'*40,'id':456}
+        result={'releaseId':'main-data-storage-cloud-disk','outcome':'applied',
+                'approvedDigest':'sha256:'+'b'*64,'acceptedDigest':'sha256:'+'b'*64,
+                'finishedAt':'2026-12-12T00:00:00Z'}
+        value=receipts.summarize(run,result,None)
+        self.assertEqual(value['service'],'cloud-disk')
+        self.assertEqual(value['health']['status'],'unknown')
+        run['path']='.github/workflows/ceph-static-release.yml'
+        with self.assertRaises(ValueError):receipts.summarize(run,result,None)

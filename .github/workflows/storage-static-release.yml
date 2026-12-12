@@ -233,6 +233,12 @@ jobs:
           fi
           if (( executor_status != 0 )); then exit "$executor_status"; fi
           jq -e '.outcome == "applied" or .outcome == "healthy" or .outcome == "degraded"' "$RUNNER_TEMP/result.json" >/dev/null
+          if jq -e '.outcome == "applied"' "$RUNNER_TEMP/result.json" >/dev/null; then
+            kubectl get configmap "$state_name" -n "$TARGET_NAMESPACE" -o json > "$RUNNER_TEMP/state-readback.json"
+            python operations/customers/deployment_receipts.py --verify-state \
+              --result "$RUNNER_TEMP/result.json" --state "$RUNNER_TEMP/state-readback.json" \
+              --output "$RUNNER_TEMP/deployment-receipt.json"
+          fi
           RE8CH_WRITER_BODY
           python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
       - name: Observe runtime health (read-only)
@@ -253,4 +259,4 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         continue-on-error: true
-        with: {name: 'main-domain-release-result-${{ github.run_id }}', path: "${{ runner.temp }}/result.json\n${{ runner.temp }}/workflow-failure.json", retention-days: 30, if-no-files-found: warn}
+        with: {name: 'main-domain-release-result-${{ github.run_id }}', path: "${{ runner.temp }}/result.json\n${{ runner.temp }}/deployment-receipt.json\n${{ runner.temp }}/observation.json\n${{ runner.temp }}/workflow-failure.json", retention-days: 30, if-no-files-found: warn}

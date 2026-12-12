@@ -11,6 +11,14 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 REPO = 'strata-silica/storage-gitops'
 REGISTRY = ROOT/'customers/deployments.json'
+PRODUCERS = {
+    '.github/workflows/ceph-static-release.yml': {
+        'rook-ceph': 'rook-ceph', 'ceph-csi-drivers': 'ceph-csi-drivers',
+        'rook-ceph-cluster': 'rook-ceph-cluster'},
+    '.github/workflows/storage-static-release.yml': {
+        'main-data-storage-cloud-disk': 'cloud-disk',
+        'main-data-storage-toolhive-system': 'cloud-disk-mcp'},
+}
 
 
 def verify_state(result, configmap):
@@ -25,24 +33,24 @@ def verify_state(result, configmap):
 
 
 def summarize(run, result, observation):
-    if (run.get('path') != '.github/workflows/ceph-static-release.yml'
+    if (run.get('path') not in PRODUCERS
             or run.get('head_branch') != 'main' or run.get('event') != 'workflow_dispatch'
             or run.get('status') != 'completed'
             or not re.fullmatch('[0-9a-f]{40}', run.get('head_sha', ''))):
         raise ValueError('not a completed supplier deployment workflow')
     release = result.get('releaseId')
-    if release not in {'rook-ceph', 'ceph-csi-drivers', 'rook-ceph-cluster'}:
+    if release not in PRODUCERS[run['path']]:
         raise ValueError('receipt release is outside supplier scope')
     if result.get('outcome') != 'applied' or not re.fullmatch('sha256:[0-9a-f]{64}', result.get('approvedDigest', '')):
         raise ValueError('receipt does not prove actual SSA application')
     if result.get('acceptedDigest') != result['approvedDigest']:
         raise ValueError('receipt does not prove durable artifact acceptance')
     health = 'unknown'
-    if observation and observation.get('release') == release:
+    if observation and observation.get('release', observation.get('releaseId')) == release:
         health = observation.get('health', {}).get('status', 'unknown')
     if health not in {'healthy', 'degraded', 'unknown'}:
         raise ValueError('invalid scoped observation')
-    return {'service': release, 'sourceRevision': run['head_sha'],
+    return {'service': PRODUCERS[run['path']][release], 'sourceRevision': run['head_sha'],
             'run': f'https://github.com/{REPO}/actions/runs/{run["id"]}',
             'artifactDigest': result['acceptedDigest'], 'execution': 'applied',
             'date': result['finishedAt'][:10],
@@ -64,12 +72,19 @@ def collect(run_id):
     run = json.loads(subprocess.check_output(['gh', 'api', f'repos/{REPO}/actions/runs/{run_id}'], text=True))
     with tempfile.TemporaryDirectory(prefix='supplier-receipt-') as temp:
         root = Path(temp)
-        for kind in ('accept', 'runtime'):
+        if run.get('path') == '.github/workflows/ceph-static-release.yml':
+            artifacts = [('accept', f'ceph-accept-{run_id}'), ('runtime', f'ceph-runtime-{run_id}')]
+            observation_file = root/'runtime/ceph-health.json'
+        elif run.get('path') == '.github/workflows/storage-static-release.yml':
+            artifacts = [('accept', f'main-domain-release-result-{run_id}')]
+            observation_file = root/'accept/observation.json'
+        else:
+            raise ValueError('untrusted receipt workflow')
+        for kind, name in artifacts:
             subprocess.run(['gh','run','download',str(run_id),'--repo',REPO,
-                            '--name',f'ceph-{kind}-{run_id}','--dir',str(root/kind)],
+                            '--name',name,'--dir',str(root/kind)],
                            check=True, capture_output=True, text=True, timeout=60)
         result = json.loads((root/'accept/deployment-receipt.json').read_text())
-        observation_file = root/'runtime/ceph-health.json'
         observation = json.loads(observation_file.read_text()) if observation_file.exists() else None
         return summarize(run, result, observation)
 
@@ -80,9 +95,12 @@ def render(out, token=None):
     # customer API credentials, a resident controller or Git write-back.
     if token:
         try:
-            runs = json.loads(subprocess.check_output(['gh', 'api',
-                f'repos/{REPO}/actions/workflows/ceph-static-release.yml/runs?branch=main&status=completed&per_page=30'],
-                text=True, timeout=30))['workflow_runs']
+            runs = []
+            for workflow in ('ceph-static-release.yml', 'storage-static-release.yml'):
+                runs.extend(json.loads(subprocess.check_output(['gh', 'api',
+                    f'repos/{REPO}/actions/workflows/{workflow}/runs?branch=main&status=completed&per_page=30'],
+                    text=True, timeout=30))['workflow_runs'])
+            runs.sort(key=lambda run: run['created_at'], reverse=True)
             found = set()
             for run in runs:
                 try:
@@ -98,7 +116,7 @@ def render(out, token=None):
                     # Other customers require their own bound producer contract.
                     if customer['id'] == 're8ch' and service in customer['services']:
                         customer['services'][service] = receipt
-                if found >= {'rook-ceph', 'ceph-csi-drivers', 'rook-ceph-cluster'}:
+                if found >= {service for producer in PRODUCERS.values() for service in producer.values()}:
                     break
         except (subprocess.SubprocessError, OSError, ValueError, KeyError):
             pass  # Preserve only dated evidence; never turn lookup failure green.
