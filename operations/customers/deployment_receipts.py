@@ -49,6 +49,16 @@ def summarize(run, result, observation):
     health = 'unknown'
     if observation and observation.get('release', observation.get('releaseId')) == release:
         health = observation.get('health', {}).get('status', 'unknown')
+    if run['path'] == '.github/workflows/storage-static-release.yml' and observation:
+        if observation.get('digest') != result['approvedDigest']:
+            health = 'unknown'
+        if release == 'main-data-storage-toolhive-system' and health == 'healthy':
+            proof = observation.get('readinessEvidence', {})
+            if (proof.get('kind') != 'MCPServer' or not proof.get('generation')
+                    or proof.get('observedGeneration') != proof.get('generation')
+                    or proof.get('acceptedImageMatches') is not True
+                    or proof.get('readyReplicas', 0) < 1):
+                health = 'unknown'
     if health not in {'healthy', 'degraded', 'unknown'}:
         raise ValueError('invalid scoped observation')
     return {'service': PRODUCERS[run['path']][release], 'sourceRevision': run['head_sha'],

@@ -80,3 +80,20 @@ class DeploymentReceiptTests(unittest.TestCase):
         self.assertEqual(value['health']['status'],'unknown')
         run['path']='.github/workflows/ceph-static-release.yml'
         with self.assertRaises(ValueError):receipts.summarize(run,result,None)
+
+    def test_mcp_healthy_receipt_needs_generation_and_artifact_bound_readiness(self):
+        import sys
+        sys.path.insert(0,str(ROOT/'operations/customers'))
+        import deployment_receipts as receipts
+        run={'path':'.github/workflows/storage-static-release.yml','head_branch':'main',
+             'event':'workflow_dispatch','status':'completed','head_sha':'a'*40,'id':456}
+        artifact='sha256:'+'b'*64
+        result={'releaseId':'main-data-storage-toolhive-system','outcome':'applied',
+                'approvedDigest':artifact,'acceptedDigest':artifact,'finishedAt':'2026-12-12T00:00:00Z'}
+        observation={'releaseId':result['releaseId'],'digest':artifact,'health':{'status':'healthy'}}
+        self.assertEqual(receipts.summarize(run,result,observation)['health']['status'],'unknown')
+        observation['readinessEvidence']={'kind':'MCPServer','generation':2,'observedGeneration':2,
+                                         'acceptedImageMatches':True,'readyReplicas':1}
+        self.assertEqual(receipts.summarize(run,result,observation)['health']['status'],'healthy')
+        observation['digest']='sha256:'+'c'*64
+        self.assertEqual(receipts.summarize(run,result,observation)['health']['status'],'unknown')
