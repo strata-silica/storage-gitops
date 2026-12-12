@@ -16,8 +16,8 @@ charts:
   images:
     docker.io/rook/ceph:v1.20.3: docker.io/rook/ceph@sha256:da3c5046074ddc01bd2d162f7da3c3098e2f117fa5093df827e55f7e35899add
     quay.io/cephcsi/ceph-csi-operator:v1.0.4: quay.io/cephcsi/ceph-csi-operator@sha256:c62933fd4083635f969f8a61932af45dba9902d48867e2b5d98a69d8e4344eb6
-  mirrorDigest: sha256:95e7f186e0d7fd811e37b289391f237eddeb87c2a50c71ccb84ba56fa23be246
-  bundleDigest: sha256:41acfbbc7e0a767ca476fe837e1bc72e0cedb98a5804d792c7660a2d2c3ea2a4
+  mirrorDigest: sha256:8046bdf0d05c54468354f09409a75f2f9cdf6171b03f0de217fcaa0fd7edb045
+  bundleDigest: sha256:70e5af75bb6f9af7719d5646ece6396104d8084af5e0fb7f002e335dba633b9b
 - name: ceph-csi-drivers
   chart: ceph-csi-drivers
   version: 1.0.4
