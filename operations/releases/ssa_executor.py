@@ -196,6 +196,7 @@ class Executor:
         self.now = now
         self.sleeper = sleeper
         self.apply_only = False
+        self.require_readiness = False
         self._kube_token: str | None = None
         self._kube_token_refresh_at = 0.0
         self.failure_stage = "initialization"
@@ -497,7 +498,7 @@ class Executor:
         return True, "healthy"
 
     def application_health(self, objects, timeout_seconds, checks=None):
-        if self.apply_only:
+        if self.apply_only and not self.require_readiness:
             return True, "SSA complete; runtime health is observed separately"
         return self.wait_healthy(objects, timeout_seconds, checks)
 
@@ -884,6 +885,7 @@ def main() -> int:
     parser.add_argument("--partial", action="store_true")
     parser.add_argument("--current-bundle", type=Path)
     parser.add_argument("--rollback-stage", action="append", default=[])
+    parser.add_argument("--require-readiness", action="store_true")
     parser.add_argument("--apply-only", action="store_true", help="Execute SSA; observe runtime health in a separate read-only step")
     parser.add_argument("--dry-run-only", action="store_true", help="Verify and server-dry-run selected stages without applying or accepting state")
     args = parser.parse_args()
@@ -895,6 +897,7 @@ def main() -> int:
     executor = Executor()
     executor.dry_run_only = args.dry_run_only
     executor.apply_only = args.apply_only
+    executor.require_readiness = args.require_readiness
     started = dt.datetime.now(dt.timezone.utc).isoformat()
     try:
         contract = yaml.safe_load(args.contract.read_text())

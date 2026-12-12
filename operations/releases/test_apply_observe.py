@@ -88,6 +88,26 @@ class Runner:
             Path(argv[argv.index("--output") + 1], "release.bundle").write_bytes(self.pulled_bundle)
         return subprocess.CompletedProcess(argv, 0, "ok", "")
 class ApplyObserveTest(unittest.TestCase):
+    def test_published_readiness_failure_restores_previous_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            value, operation, path = prepare(root)
+            ex = executor.Executor(runner=Runner(), now=lambda: NOW)
+            ex.apply_only = True
+            ex.require_readiness = True
+            ex.reconcile(value, operation, path, root/'state', verify_signature=False)
+            previous = operation['bundle']['digest']
+            value, operation, path = prepare(root, sequence=2, previous=previous)
+            archive, _ = compile_bundle(value, rendered().replace(b'a'*64, b'b'*64))
+            path.write_bytes(archive)
+            operation['bundle'].update(digest=digest(archive), payloadDigest=digest(archive))
+            observations = iter([(False, 'new rollout failed'), (True, 'previous rollout ready')])
+            ex.wait_healthy = lambda *args: next(observations)
+            result = ex.reconcile(value, operation, path, root/'state', verify_signature=False)
+            self.assertEqual(result['outcome'], 'rolled-back')
+            self.assertEqual(result['rollbackDigest'], previous)
+            self.assertEqual(executor.Store(root/'state', 'demo').state()['acceptedDigest'], previous)
+
     def test_old_available_replica_does_not_prove_new_rollout(self):
         live={"metadata":{"generation":2},"spec":{"replicas":1},
               "status":{"observedGeneration":2,"availableReplicas":1,"updatedReplicas":0,"replicas":1}}
