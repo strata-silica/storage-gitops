@@ -15,7 +15,7 @@ spec:
     releaseName: rook-ceph-cluster
     chartURL: https://charts.rook.io/release/rook-ceph-cluster-v1.20.3.tgz
     chartDigest: sha256:2c7c4bf4930318e2375c9e65eb763e5f5df8973da9e5db88dbc6383e79a2e314
-    chartOCI: oci://ghcr.io/strata-silica/storage-gitops-chart/rook-ceph-cluster@sha256:590ea66e2241ada581ce020ea01791cdf035a18b78ab89dac1642137636c3ca8
+    chartOCI: oci://ghcr.io/strata-silica/storage-gitops-chart/rook-ceph-cluster@sha256:cb8987f6d8a3f0ce23e3d0e18f1190a6b1ac0f5d2bb79df783f69f55ef574358
     values:
     - path: clusters/re8ch/components/rook-ceph/cluster-values.yaml
       digest: sha256:f50cfd4446008ce4f543c6a455df6e427ab10024d613a035a41354dd7db1658e
