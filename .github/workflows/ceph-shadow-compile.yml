@@ -22,8 +22,6 @@ jobs:
       with: {version: v3.19.0}
     - uses: fluxcd/flux2/action@dede56a8fdcd1e0edca28630a979a51415bb56f8
       with: {version: '2.9.5'}
-    - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
-      with: {version: v1.33.1}
     - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
       with:
         install-dir: ${{ runner.temp }}/cosign-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
@@ -72,7 +70,7 @@ jobs:
         install -d "$RUNNER_TEMP/oci"
         cp "$RUNNER_TEMP/release.bundle" "$RUNNER_TEMP/bundle-metadata.json" "$RUNNER_TEMP/oci/"
         source_reference="oci://ghcr.io/strata-silica/storage-gitops-release/${RELEASE}"
-        reference="oci://registry.re8ch.com/functions-shared/ceph-release-${RELEASE}"
+        reference="$source_reference"
         flux push artifact "${source_reference}:run-${GITHUB_RUN_ID}" --path "$RUNNER_TEMP/oci" --reproducible \
           --source "https://github.com/${GITHUB_REPOSITORY}" --revision "main@sha1:${GITHUB_SHA}" \
           --annotations "delivery.re8ch.com/release-id=${RELEASE}" --output json > "$RUNNER_TEMP/oci-result.json"
@@ -87,33 +85,6 @@ jobs:
           '{release:$release,reference:$reference,digest:$digest,chart:{reference:$chartReference,digest:$chartDigest},bundle:$bundle}' > "$RUNNER_TEMP/ceph-release-evidence.json"
         echo "digest=$digest" >> "$GITHUB_ENV"
         echo "chart_digest=$chart_digest" >> "$GITHUB_ENV"
-    - name: Acquire artifact-publisher identity
-      env:
-        KUBE_API_CA: '${{ secrets.KUBE_API_CA_PEM }}'
-        EXECUTOR_AUDIENCE: https://kube-api.re8ch.com/release-artifact-publisher
-      run: |
-        set -euo pipefail
-        printf '%s' "$KUBE_API_CA" > "$RUNNER_TEMP/re8ch-ca.crt"
-        curl -fsS --get -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --data-urlencode "audience=$EXECUTOR_AUDIENCE" "$ACTIONS_ID_TOKEN_REQUEST_URL" > "$RUNNER_TEMP/oidc.json"
-        token="$(jq -r .value "$RUNNER_TEMP/oidc.json")"; echo "::add-mask::$token"
-        kubeconfig="$RUNNER_TEMP/publisher.kubeconfig"
-        kubectl config --kubeconfig "$kubeconfig" set-cluster re8ch --server=https://kube-api.service.re8ch.com --certificate-authority="$RUNNER_TEMP/re8ch-ca.crt" --embed-certs=true
-        kubectl config --kubeconfig "$kubeconfig" set-credentials publisher --token="$token"
-        kubectl config --kubeconfig "$kubeconfig" set-context publisher --cluster=re8ch --user=publisher --namespace=flux-system
-        kubectl config --kubeconfig "$kubeconfig" use-context publisher
-        echo "KUBECONFIG=$kubeconfig" >> "$GITHUB_ENV"
-    - name: Protected copy into Harbor and verify target signatures
-      env: {RELEASE: '${{ inputs.release }}', DIGEST: '${{ env.digest }}', CHART_DIGEST: '${{ env.chart_digest }}'}
-      run: |
-        signer='https://github.com/strata-silica/storage-gitops/.github/workflows/ceph-shadow-compile.yml@refs/heads/main'
-        python operations/releases/protected_harbor_mirror.py --apply \
-          --source "ghcr.io/strata-silica/storage-gitops-chart/${RELEASE}" \
-          --target "registry.re8ch.com/functions-shared/${RELEASE}" \
-          --digest "$CHART_DIGEST" --tag "run-${GITHUB_RUN_ID}" --operation-id "$GITHUB_RUN_ID" --signer "$signer"
-        python operations/releases/protected_harbor_mirror.py --apply \
-          --source "ghcr.io/strata-silica/storage-gitops-release/${RELEASE}" \
-          --target "registry.re8ch.com/functions-shared/ceph-release-${RELEASE}" \
-          --digest "$DIGEST" --tag "run-${GITHUB_RUN_ID}" --operation-id "$GITHUB_RUN_ID" --signer "$signer"
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with: {name: 'ceph-shadow-${{ inputs.release }}-${{ github.run_id }}', path: '${{ runner.temp }}/ceph-release-evidence.json', retention-days: 30, if-no-files-found: error}
     - name: Open GitHub-signed digest promotion PR
