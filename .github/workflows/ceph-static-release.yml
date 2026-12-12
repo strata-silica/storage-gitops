@@ -107,7 +107,7 @@ jobs:
           done
         fi
         if ((${#args[@]})); then
-          python operations/releases/ssa_executor.py --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
+          python operations/releases/ssa_executor.py --apply-only --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
             --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" "${args[@]}" --partial "${mode_args[@]}" > "$RUNNER_TEMP/infra-result.json"
         else
           jq -n --arg operation "$(jq -r .metadata.uid "$RUNNER_TEMP/operation-resource.json")" --arg release "$RELEASE" \
@@ -212,7 +212,7 @@ jobs:
           if [[ "$ACTION" == rollback ]]; then
             executor_args+=(--current-bundle "$RUNNER_TEMP/current-bundle/release.bundle" --rollback-stage runtime)
           fi
-          python operations/releases/ssa_executor.py --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
+          python operations/releases/ssa_executor.py --apply-only --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
             --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" "${executor_args[@]}" "${mode_args[@]}" > "$RUNNER_TEMP/result.json"
         else
           jq -n --arg operation "$(jq -r .metadata.uid "$RUNNER_TEMP/operation-resource.json")" --arg release "$RELEASE" \
@@ -235,7 +235,7 @@ jobs:
         mode_args=()
         if [[ "$EXECUTE" != true ]]; then mode_args=(--dry-run-only); fi
         if jq -e '.stages[] | select(.name == "custom-resources")' "$RUNNER_TEMP/bundle/bundle-metadata.json" >/dev/null; then
-          python operations/releases/ssa_executor.py --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
+          python operations/releases/ssa_executor.py --apply-only --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
             --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" --stage custom-resources --partial "${mode_args[@]}" > "$RUNNER_TEMP/ceph-result.json"
         else
           jq -n --arg operation "$(jq -r .metadata.uid "$RUNNER_TEMP/operation-resource.json")" --arg release "$RELEASE" \
@@ -252,7 +252,7 @@ jobs:
     - name: Observe Ceph health
       if: needs.infra.outputs.action == 'reconcile' || needs.infra.outputs.action == 'force-reconcile' || needs.infra.outputs.action == 'rollback'
       env: {RELEASE: '${{ needs.infra.outputs.release }}'}
-      run: python operations/releases/ceph_health.py --release "$RELEASE" > "$RUNNER_TEMP/ceph-health.json"
+      run: python operations/releases/ceph_health.py --observe --release "$RELEASE" > "$RUNNER_TEMP/ceph-health.json"
     - name: Preserve workflow failure evidence
       if: failure()
       run: |
@@ -334,11 +334,17 @@ jobs:
           done
           if ((${#args[@]} == 0)); then args+=(--no-stage-apply); fi
         fi
-        python operations/releases/ssa_executor.py --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
+        python operations/releases/ssa_executor.py --apply-only --contract "contracts/releases/ceph/${RELEASE}.yaml" --operation "$RUNNER_TEMP/operation.json" \
           --bundle "$RUNNER_TEMP/bundle/release.bundle" --state-dir "$RUNNER_TEMP/state" "${args[@]}" > "$RUNNER_TEMP/result.json"
         python operations/releases/refresh_kubeconfig.py
         python operations/releases/operation_materialize.py persist --state-dir "$RUNNER_TEMP/state" --release-id "$RELEASE" --result "$RUNNER_TEMP/result.json" --output "$RUNNER_TEMP/state-configmap-apply.json"
         kubectl apply --server-side --field-manager="re8ch-release-state/${RELEASE}" -f "$RUNNER_TEMP/state-configmap-apply.json"
+        kubectl get configmap "ssa-state-${RELEASE}" -n rook-ceph -o json > "$RUNNER_TEMP/state-readback.json"
+        if [[ "$ACTION" == reconcile || "$ACTION" == force-reconcile ]]; then
+          python operations/customers/deployment_receipts.py --verify-state \
+            --result "$RUNNER_TEMP/result.json" --state "$RUNNER_TEMP/state-readback.json" \
+            --output "$RUNNER_TEMP/deployment-receipt.json"
+        fi
         result="$(jq -c . "$RUNNER_TEMP/result.json")"; state="$(cat "$RUNNER_TEMP/state/state/${RELEASE}.json")"
         if [[ "$EXECUTE" == true && -n "${{ inputs.operation_id }}" ]]; then
           kubectl patch releaseoperation.delivery.re8ch.com "${{ inputs.operation_id }}" -n flux-system --subresource=status --type=merge -p "$(jq -n --argjson result "$result" '{status:{phase:"Succeeded",terminalResult:$result}}')"
@@ -361,6 +367,7 @@ jobs:
       with:
         name: 'ceph-accept-${{ github.run_id }}'
         path: |
+          ${{ runner.temp }}/deployment-receipt.json
           ${{ runner.temp }}/result.json
           ${{ runner.temp }}/workflow-failure.json
         retention-days: 30
