@@ -19,7 +19,7 @@ def profiles() -> dict[str, dict]:
         "workflow": ".github/workflows/storage-static-release.yml",
         "protectedEnvironment": "release-executor-data-storage",
         "audience": "https://kube-api.re8ch.com/release-executor-data-storage",
-        "kubernetesGroup": "re8ch:release-executor:data-storage",
+        "kubernetesGroup": "strata-silica:storage-publisher:re8ch",
         "replay": {
             "workflow": ".github/workflows/storage-reconcile.yml",
             "environment": "release-reconciler-data-storage",
@@ -61,6 +61,8 @@ def validate_contract(path: Path) -> dict[str, str]:
         if spec["provenance"].get(field) != value:
             raise ValueError(f"contract provenance {field} must be {value}")
     name = contract["metadata"]["name"]
+    if name not in {"main-data-storage-cloud-disk", "main-data-storage-toolhive-system", "main-data-storage-harbor"}:
+        raise ValueError("release is outside the storage supplier scope")
     if str(path) != f"contracts/releases/main-domain/{name}.yaml":
         raise ValueError("use the canonical contract path so release concurrency cannot be bypassed")
     if not name.startswith(f"main-{domain}-"):

@@ -47,7 +47,7 @@ roleRef:
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group
-  name: re8ch:release-executor:data-storage
+  name: strata-silica:storage-publisher:re8ch
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -156,7 +156,7 @@ roleRef:
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group
-  name: re8ch:release-executor:data-storage
+  name: strata-silica:storage-publisher:re8ch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -197,4 +197,4 @@ roleRef:
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group
-  name: re8ch:release-executor:data-storage
+  name: strata-silica:storage-publisher:re8ch

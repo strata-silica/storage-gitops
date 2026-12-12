@@ -39,6 +39,9 @@ spec:
     - cloud-disk-web
     - cloud-disk-workspace
     allowClusterScoped: false
+    requireExisting: true
+    forceConflictObjects:
+    - apps/Deployment/cloud-disk/cloud-disk
   inventory:
     digest: sha256:34663a49997e25c77424655adce90c6602ad2eca7a587d18c989d64a427bbb72
   lifecycle:

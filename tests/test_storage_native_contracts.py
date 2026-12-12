@@ -23,3 +23,10 @@ class NativeStorageContractTests(unittest.TestCase):
             self.assertEqual(obj['kind'], 'Deployment')
             self.assertEqual(obj['metadata']['namespace'], 'harbor')
             self.assertEqual(obj['spec'], {'replicas': 1})
+
+    def test_supplier_cannot_publish_customer_database_compatibility_contracts(self):
+        from main_domain_profile import validate_contract
+        for name in ('main-data-storage-ops', 'main-data-storage-pigsty-external', 'main-data-storage-cluster-bootstrap'):
+            with self.subTest(release=name):
+                with self.assertRaisesRegex(ValueError, 'outside the storage supplier scope'):
+                    validate_contract(Path('contracts/releases/main-domain') / (name + '.yaml'))

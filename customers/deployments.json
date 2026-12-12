@@ -49,7 +49,19 @@
           },
           "functionalAcceptance": "not-inferred"
         },
-        "harbor": null,
+        "harbor": {
+          "service": "harbor",
+          "sourceRevision": "9dd243ce455c51199f67ecc7049ca1cbc2966f3d",
+          "run": "https://github.com/strata-silica/storage-gitops/actions/runs/48922187709",
+          "artifactDigest": "sha256:3d1deaa160f7ca11ef6b640b7b9d4d07e7525adb874a10479f53d8e25dcc78b0",
+          "execution": "applied",
+          "date": "2026-12-12",
+          "health": {
+            "status": "healthy",
+            "date": "2026-12-12"
+          },
+          "functionalAcceptance": "not-inferred"
+        },
         "rclone-storage": null,
         "cloud-disk": null,
         "cloud-disk-mcp": null
