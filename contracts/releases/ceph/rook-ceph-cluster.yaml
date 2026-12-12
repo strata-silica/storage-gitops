@@ -18,7 +18,7 @@ spec:
     chartOCI: oci://ghcr.io/strata-silica/storage-gitops-chart/rook-ceph-cluster@sha256:590ea66e2241ada581ce020ea01791cdf035a18b78ab89dac1642137636c3ca8
     values:
     - path: clusters/re8ch/components/rook-ceph/cluster-values.yaml
-      digest: sha256:66215889c67d149732d538114bd980b2c26e9838dc8a44c7b9e03cf8f9bcc4bf
+      digest: sha256:f50cfd4446008ce4f543c6a455df6e427ab10024d613a035a41354dd7db1658e
     - path: clusters/re8ch/components/rook-ceph/cluster-values-production-encrypted.yaml
       digest: sha256:4fd9c352e2712b5b68e5326570ee86c1ef8cc36f443f56d07c93740b724c6679
   provenance:
@@ -37,6 +37,7 @@ spec:
     - ceph.rook.io/CephCluster
     - ceph.rook.io/CephFilesystem
     - ceph.rook.io/CephFilesystemSubVolumeGroup
+    - ceph.rook.io/CephObjectStore
     - storage.k8s.io/StorageClass
     objectNames:
     - cephfs-pilot
@@ -46,11 +47,12 @@ spec:
     - re8ch-files-csi
     - rook-ceph
     - rook-ceph-tools
+    - strata-objects
     allowClusterScoped: true
     forceConflictObjects:
     - apps/Deployment/rook-ceph/rook-ceph-tools
   inventory:
-    digest: sha256:60a8a4f59c748f019ae677b998ab6fd168b5a58e0dacea211b192a9549634421
+    digest: sha256:d2c8bddb9f6161abdaae4e8a2e4784ca8faba88b9a54d5369ec5b62619664494
   lifecycle:
     prune: true
     healthTimeoutSeconds: 1200
@@ -61,6 +63,7 @@ spec:
     - CephFilesystem
     - CephBlockPool
     - CephFilesystemSubVolumeGroup
+    - CephObjectStore
     deletionAllowlist:
     - apps/Deployment/rook-ceph/rook-ceph-tools
     dependencies:
@@ -77,6 +80,7 @@ spec:
       - CephCluster
       - CephFilesystem
       - CephFilesystemSubVolumeGroup
+      - CephObjectStore
       automaticRollback: false
     - name: storage-class
       kinds:

@@ -32,7 +32,7 @@ from unified_bundle import canonical, digest, object_identity, validate_schema
 from existing_objects import bind_existing, ExistingObjectError, resource_version_conflict
 
 PROTECTED_KINDS = {"Namespace", "CustomResourceDefinition", "PersistentVolume", "PersistentVolumeClaim", "StorageClass",
-                   "CephCluster", "CephFilesystem", "CephBlockPool", "CephFilesystemSubVolumeGroup"}
+                   "CephObjectStore", "CephCluster", "CephFilesystem", "CephBlockPool", "CephFilesystemSubVolumeGroup"}
 READY_KINDS = {"Deployment", "StatefulSet", "DaemonSet", "Job"}
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 CONTRACT_MIGRATIONS = Path(__file__).with_name("accepted-contract-migrations.json")
@@ -456,7 +456,7 @@ class Executor:
             live = json.loads(self.command(argv).stdout)
             established = next((value for value in live.get("status", {}).get("conditions", []) if value.get("type") == "Established"), {})
             return established.get("status") == "True", "CRD is not Established"
-        if ref["kind"] in {"CephCluster", "CephBlockPool", "CephFilesystem"} and not matching:
+        if ref["kind"] in {"CephCluster", "CephBlockPool", "CephFilesystem", "CephObjectStore"} and not matching:
             argv = ["kubectl", "get", ref["kind"], ref["name"], "--namespace", ref["namespace"], "-o", "json"]
             live = json.loads(self.command(argv).stdout)
             phase = live.get("status", {}).get("phase")

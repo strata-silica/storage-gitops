@@ -319,6 +319,16 @@ rules:
   resourceNames:
   - re8ch-files-csi
 - apiGroups:
+  - ceph.rook.io
+  resources:
+  - cephobjectstores
+  verbs:
+  - get
+  - patch
+  - update
+  resourceNames:
+  - strata-objects
+- apiGroups:
   - ''
   resources:
   - configmaps
@@ -405,6 +415,12 @@ rules:
   - ceph.rook.io
   resources:
   - cephfilesystemsubvolumegroups
+  verbs:
+  - create
+- apiGroups:
+  - ceph.rook.io
+  resources:
+  - cephobjectstores
   verbs:
   - create
 - apiGroups:
@@ -628,7 +644,9 @@ spec:
       == "cephfilesystems" && object.metadata.name in ["re8ch-files"]) || (request.resource.group
       == "ceph.rook.io" && request.resource.resource == "cephfilesystemsubvolumegroups"
       && object.metadata.name in ["re8ch-files-csi"]) || (request.resource.group ==
-      "" && request.resource.resource == "configmaps" && object.metadata.name in ["rook-ceph-operator-config","rook-csi-operator-image-set-configmap"])
+      "ceph.rook.io" && request.resource.resource == "cephobjectstores" && object.metadata.name
+      in ["strata-objects"]) || (request.resource.group == "" && request.resource.resource
+      == "configmaps" && object.metadata.name in ["rook-ceph-operator-config","rook-csi-operator-image-set-configmap"])
       || (request.resource.group == "" && request.resource.resource == "serviceaccounts"
       && object.metadata.name in ["ceph-csi","objectstorage-provisioner","rook-ceph-cephfs-csi-ceph-com-ctrlplugin-sa","rook-ceph-cephfs-csi-ceph-com-nodeplugin-sa","rook-ceph-cmd-reporter","rook-ceph-default","rook-ceph-mgr","rook-ceph-nvmeof","rook-ceph-osd","rook-ceph-purge-osd","rook-ceph-rbd-csi-ceph-com-ctrlplugin-sa","rook-ceph-rbd-csi-ceph-com-nodeplugin-sa","rook-ceph-rgw","rook-ceph-system"])
       || (request.resource.group == "csi.ceph.io" && request.resource.resource ==

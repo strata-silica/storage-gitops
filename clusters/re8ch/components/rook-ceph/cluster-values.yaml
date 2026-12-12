@@ -297,7 +297,33 @@ cephFileSystems:
         csi.storage.k8s.io/node-stage-secret-name: rook-csi-cephfs-node
         csi.storage.k8s.io/node-stage-secret-namespace: rook-ceph
 
-cephObjectStores: []
+cephObjectStores:
+  - name: strata-objects
+    storageClass:
+      enabled: false
+    spec:
+      preservePoolsOnDelete: true
+      metadataPool:
+        failureDomain: host
+        deviceClass: r640-hdd
+        replicated:
+          size: 1
+          requireSafeReplicaSize: false
+      dataPool:
+        failureDomain: host
+        deviceClass: r640-hdd
+        replicated:
+          size: 1
+          requireSafeReplicaSize: false
+      gateway:
+        hostNetwork: false
+        instances: 1
+        port: 8080
+        dashboardEnabled: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
 cephFileSystemVolumeSnapshotClass:
   enabled: false
 cephBlockPoolsVolumeSnapshotClass:
