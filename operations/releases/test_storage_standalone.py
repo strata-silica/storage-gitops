@@ -83,6 +83,16 @@ class StandaloneTest(unittest.TestCase):
         with self.assertRaises(Rejected):
             ex.rollback()
 
+    def test_portable_policy_never_accepts_customer_contract_migration(self):
+        value = portable()
+        ex = CustomerExecutor(value, 'customer-a', None, None, None)
+        with patch('ssa_executor.accepted_contract_migration', side_effect=AssertionError('customer policy')):
+            self.assertFalse(ex.accepted_contract_migration('sha256:'+'a'*64, {}, {}, {}))
+        with patch('ssa_executor.replay_provenance', side_effect=AssertionError('customer policy')):
+            self.assertIsNone(ex.replay_provenance(value))
+        with patch('ssa_executor.is_runtime_operation', side_effect=AssertionError('customer policy')):
+            self.assertFalse(ex.is_runtime_operation(value, {}))
+
     def test_target_identity_checked_before_mutation(self):
         ex = CustomerExecutor(portable(), 'customer-a', None, None, None)
         def command(argv, *args):

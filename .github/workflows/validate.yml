@@ -27,3 +27,15 @@ jobs:
       - name: Exercise exact ownership protocol (local API fixture is an explicit opt-in)
         run: python -m pytest -q tests/test_osd_memory_ownership.py
       - run: python scripts/validate_authority.py
+      - name: Package independent storage product from this exact revision
+        run: |
+          mkdir -p dist
+          python operations/releases/package_storage.py --revision "$GITHUB_SHA" \
+            --output dist/strata-storage.tar.gz > dist/strata-storage.json
+      - name: Preserve standalone product and digest evidence
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: strata-storage-${{ github.sha }}
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error

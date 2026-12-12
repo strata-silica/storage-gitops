@@ -10,6 +10,34 @@ The portable entrypoint is opt-in. It does not adopt an existing RE8CH release o
 transfer its writer authority. Product and integration must never write the same
 objects concurrently.
 
+## Independent product package
+
+RE8CH is one customer integration. Product installation does not require a
+platform tenant, an organization context, the RE8CH Catalog or service-backend.
+Customer cluster access is an explicit kube context and Kubernetes RBAC; storage
+service accounts and file/registry permissions remain product-level concerns.
+
+Build the product package from an exact reviewed source commit:
+
+```sh
+python operations/releases/package_storage.py \
+  --revision EXACT_40_CHARACTER_SOURCE_COMMIT --output strata-storage.tar.gz
+```
+
+The deterministic archive contains an explicit allowlist of delivery code,
+schemas, the opt-in functional probe, dependency pins and this runbook. It excludes customer profiles,
+contracts, cluster values and GitHub workflows. `product-source.json` records the
+source revision and SHA-256 of each packaged file. Extract it and run the commands
+below from its `strata-storage` directory. Verify the archive digest against the
+trusted release evidence before use; the embedded manifest is provenance, not
+an independent signature or authorization grant.
+
+Portable execution never imports RE8CH replay or Ceph identity profiles and
+never authorizes a legacy accepted-contract migration. Existing RE8CH delivery
+continues using its reviewed customer policy and single writer. Moving existing
+resources to the portable path requires a separate exact-state handoff; an
+independent package alone does not complete customer adoption or prove health.
+
 ## Runtime and identity
 
 Use Linux, Python 3.11+, Helm, ORAS 1.3+ and OpenSSL. Install the Python libraries
@@ -40,7 +68,8 @@ to install it.
 ## Prepare, review, build and publish
 
 Download a pinned chart archive from its upstream source and inspect its values.
-`examples/standalone/local-path-values.yaml` is an explicit single-node profile;
+The repository example `examples/standalone/local-path-values.yaml` (not part of
+the product package) is an explicit single-node profile;
 replace its node and path with reviewed customer settings. It defaults to Retain
 and never changes the cluster's default StorageClass.
 

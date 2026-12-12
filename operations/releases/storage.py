@@ -23,11 +23,14 @@ PRODUCT_VERSION = '0.1.0-candidate.1'
 
 def product_version():
     # Bind the executed delivery code, not a reporting workflow's current HEAD.
-    root = Path(__file__).resolve().parent
-    paths = sorted(root.glob('*.py')) + sorted((root.parent.parent / 'schemas').glob('*.json'))
+    root = Path(__file__).resolve().parents[2]
+    manifest = root / 'operations/releases/standalone-files.json'
+    paths = [root / name for name in json.loads(manifest.read_text())
+             if name.endswith(('.py', '.json'))]
+    paths.append(manifest)
     source = hashlib.sha256()
     for path in paths:
-        source.update(path.name.encode() + b'\0' + path.read_bytes() + b'\0')
+        source.update(path.relative_to(root).as_posix().encode() + b'\0' + path.read_bytes() + b'\0')
     return PRODUCT_VERSION + '+' + source.hexdigest()[:12]
 
 
@@ -93,6 +96,15 @@ class CustomerExecutor(Executor):
         self.value, self.context = value, context
         self.public_key, self.signature, self.bundle = public_key, signature, bundle
         self.apply_only = True
+
+    def replay_provenance(self, contract):
+        return None
+
+    def is_runtime_operation(self, contract, operation):
+        return False
+
+    def accepted_contract_migration(self, contract_digest, manifest, operation, state):
+        return False
 
     def actions_kube_token(self):
         # Authentication is owned by the selected customer kube context/exec plugin.
