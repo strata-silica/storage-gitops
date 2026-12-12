@@ -60,8 +60,48 @@ def badge(customer, service, receipt):
             'message': message, 'color': color, 'cacheSeconds': 1800}
 
 
-def render(out):
+def collect(run_id):
+    run = json.loads(subprocess.check_output(['gh', 'api', f'repos/{REPO}/actions/runs/{run_id}'], text=True))
+    with tempfile.TemporaryDirectory(prefix='supplier-receipt-') as temp:
+        root = Path(temp)
+        for kind in ('accept', 'runtime'):
+            subprocess.run(['gh','run','download',str(run_id),'--repo',REPO,
+                            '--name',f'ceph-{kind}-{run_id}','--dir',str(root/kind)],
+                           check=True, capture_output=True, text=True, timeout=60)
+        result = json.loads((root/'accept/deployment-receipt.json').read_text())
+        observation_file = root/'runtime/ceph-health.json'
+        observation = json.loads(observation_file.read_text()) if observation_file.exists() else None
+        return summarize(run, result, observation)
+
+
+def render(out, token=None):
     data = json.loads(REGISTRY.read_text())
+    # Reuse the existing Pages schedule and native Actions artifacts, without
+    # customer API credentials, a resident controller or Git write-back.
+    if token:
+        try:
+            runs = json.loads(subprocess.check_output(['gh', 'api',
+                f'repos/{REPO}/actions/workflows/ceph-static-release.yml/runs?branch=main&status=completed&per_page=30'],
+                text=True, timeout=30))['workflow_runs']
+            found = set()
+            for run in runs:
+                try:
+                    receipt = collect(run['id'])
+                except (subprocess.SubprocessError, OSError, ValueError, KeyError):
+                    continue
+                service = receipt['service']
+                if service in found:
+                    continue
+                found.add(service)
+                for customer in data['customers']:
+                    # This adapter's exact reviewed workflow targets RE8CH.
+                    # Other customers require their own bound producer contract.
+                    if customer['id'] == 're8ch' and service in customer['services']:
+                        customer['services'][service] = receipt
+                if found >= {'rook-ceph', 'ceph-csi-drivers', 'rook-ceph-cluster'}:
+                    break
+        except (subprocess.SubprocessError, OSError, ValueError, KeyError):
+            pass  # Preserve only dated evidence; never turn lookup failure green.
     for customer in data['customers']:
         for service, receipt in customer['services'].items():
             if receipt:
@@ -90,17 +130,7 @@ def main():
         parser.error('--run and --customer are required for registration')
     data = json.loads(REGISTRY.read_text())
     customer = next(v for v in data['customers'] if v['id'] == args.customer)
-    run = json.loads(subprocess.check_output(['gh', 'api', f'repos/{REPO}/actions/runs/{args.run}'], text=True))
-    with tempfile.TemporaryDirectory(prefix='supplier-receipt-') as temp:
-        root = Path(temp)
-        subprocess.run(['gh','run','download',str(args.run),'--repo',REPO,
-                        '--name',f'ceph-accept-{args.run}','--dir',str(root/'accepted')],check=True)
-        subprocess.run(['gh','run','download',str(args.run),'--repo',REPO,
-                        '--name',f'ceph-runtime-{args.run}','--dir',str(root/'runtime')],check=True)
-        result = json.loads((root/'accepted/deployment-receipt.json').read_text())
-        observation_file = root/'runtime/ceph-health.json'
-        observation = json.loads(observation_file.read_text()) if observation_file.exists() else None
-        receipt = summarize(run, result, observation)
+    receipt = collect(args.run)
     if receipt['service'] not in customer['services']:
         raise ValueError('customer did not invite this service')
     customer['services'][receipt['service']] = receipt

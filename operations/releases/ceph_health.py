@@ -61,6 +61,8 @@ def inspect(release: str) -> dict:
     for name in required:
         item = by_name.get(name)
         require(item is not None, f"missing deployment {name}")
+        require(item.get("status", {}).get("observedGeneration", 0) >= item['metadata'].get('generation', 0),
+                f"deployment generation not observed: {name}")
         require(item.get("status", {}).get("readyReplicas", 0) >= item.get("spec", {}).get("replicas", 1), f"deployment not ready: {name}")
     if release == "rook-ceph":
         return {**evidence, "ownedDeployments": len(required)}
