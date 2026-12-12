@@ -5,7 +5,7 @@ on:
       contract: {description: Reviewed main-domain ReleaseContract path, type: string, required: true}
       reuse_digest: {description: Reuse an existing signed digest without rebuilding, type: string, default: ''}
       reuse_source_commit: {description: Exact certified build commit with identical contract and flat source, type: string, default: ''}
-      reviewed_takeover: {description: Force only the reviewed deployment adoption in this signed contract, type: boolean, default: false}
+      reviewed_takeover: {description: Force only the reviewed existing storage object in this signed contract, type: boolean, default: false}
       execute: {description: Execute through the bounded SSA executor, type: boolean, default: false}
       mode:
         description: Publish, reconcile accepted state, or clear a block using a certified existing bundle
@@ -206,6 +206,8 @@ jobs:
           if [[ "$REVIEWED_TAKEOVER" == true ]]; then
             if [[ "$RELEASE_MODE" != publish ]]; then exit 1; fi
             case "$RELEASE_ID" in
+              main-data-storage-cloud-disk) takeover_object=apps/Deployment/cloud-disk/cloud-disk ;;
+              main-data-storage-toolhive-system) takeover_object=toolhive.stacklok.dev/MCPServer/toolhive-system/cloud-disk-mcp ;;
               main-data-storage-ops) takeover_object=apps/Deployment/ops/cloudbeaver ;;
               main-tenant-runtime-ai-operations) takeover_object=apps/Deployment/ai-operations/re8ch-cloud-platform ;;
               main-tenant-runtime-scheduling-system) takeover_object=apps/Deployment/scheduling-system/penrose-controller ;;
