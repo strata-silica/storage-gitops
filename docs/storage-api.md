@@ -60,3 +60,17 @@ storagectl transfer restore --context "$CONTEXT" --source archive:datasets-v1 --
 Run each operation separately. Inspect submitted work before dependent commands. Ceph writes conservatively return submitted. Check the task and resource, including clone completion. A volume is an RBD image in an existing pool. A share is a subvolume of an existing CephFS. Neither attaches a workload. Sizes accept bytes or binary Ki, Mi, Gi, Ti. Volume pages contain up to 100 entries, starting at --offset 0. Use the existing scoped Dashboard bearer and Harbor robot environment bindings. Rook inventory requires read access. Transfers require exec access to the installation's Rclone container and preconfigured remotes.
 
 Use distinct non-overlapping remote directories, including across aliases. Plan runs copy in dry-run mode. Backup, copy and restore use the same immutable copy followed by a one-way download check. Existing unrelated destination files remain. A failed command can leave partial output. Inspect both sides before retrying. Use a fresh versioned directory for each backup. Quiesce writers or use consistent snapshots for live data. Empty directories, permissions, retention, application cutover and database consistency are outside this file-content check.
+
+## Production HOT CHECK
+
+Use an authorized account on the actual installation. Each invocation writes a random strata-hot object. A pass requires initial absence, creation, first read, update, changed readback, deletion and confirmed absence. Preserve JSON and the exact target context as evidence. Investigate unknown or pending cleanup before another run. A failed create can have ambiguous effects. The client never automatically removes an object after a failed create.
+
+```sh
+storagectl doctor --hot-check --service rbd --context "$CONTEXT" --pool "$POOL"
+storagectl doctor --hot-check --service cephfs --context "$CONTEXT"
+storagectl doctor --hot-check --service rclone --context "$CONTEXT" --remote "$REMOTE"
+storagectl doctor --hot-check --service rgw --s3-url "$HTTPS_S3_ENDPOINT"
+storagectl doctor --hot-check --service harbor --harbor-url "$REGISTRY" --project-id "$PROJECT_ID"
+```
+
+RBD creates a 4 MiB image and expands it to 8 MiB. CephFS uses the gateway cephfs remote. Rclone uses a named configured remote. Both overwrite a unique file. RGW requires boto3, an HTTPS endpoint, a private S3 principal with bucket and object CRUD, and no default object retention. Harbor checks project label CRUD using HARBOR_ROBOT_USER and HARBOR_ROBOT_PASSWORD. OCI transfers and supply chain verification run separately in the supplier smoke workflow.
