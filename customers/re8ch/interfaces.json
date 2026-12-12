@@ -6,7 +6,16 @@
     "harbor": {
       "origin": "https://registry.re8ch.com",
       "apiBasePath": "/api/v2.0",
-      "automationIdentity": "project-scoped robot; approved binding supplied by consumer"
+      "automationIdentity": "robot$strata-infrastructure+infrastructure-100",
+      "project": "strata-infrastructure",
+      "credentialRef": "github-environment://strata-silica/storage-gitops/release-executor-data-storage/HARBOR_INFRA_ROBOT",
+      "permissions": [
+        "repository:pull",
+        "repository:push",
+        "repository:list",
+        "artifact:read"
+      ],
+      "expiresAt": 1804849424
     },
     "rook": {
       "namespace": "rook-ceph",

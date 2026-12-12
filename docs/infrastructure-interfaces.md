@@ -130,3 +130,36 @@ public-certificate pinning occur inside the toolbox; the JWT travels on stdin,
 not argv. Native Ceph API user/role checks still apply. The Dashboard
 initialization password is not an automation identity. Harbor automation must
 use the current scoped robot binding rather than the initialization password.
+
+## RE8CH infrastructure automation
+
+The installation's own private `strata-infrastructure` Harbor project has a
+project-scoped native robot. Its non-secret binding is recorded in
+[customers/re8ch/interfaces.json](../customers/re8ch/interfaces.json). The opaque
+`github-environment://` reference names a GitHub Environment Secret, not a
+platform tenant/Catalog credential. It is a JSON object containing `registry`,
+`project`, `username`, `password`, `robotID` and `expiresAt`. Inject only the
+scoped `HARBOR_INFRA_ROBOT` into approved infrastructure jobs. The separate
+`HARBOR_ADMIN_RECOVERY` is a break-glass credential; never inject it into a
+consumer job. OIDC remains the human login mode.
+
+The robot grants repository push/pull/list and artifact read in this project.
+It cannot administer system configuration or grant itself access elsewhere.
+It expires after 90 days; replace it through native robot management and update
+the write-only credential binding before the recorded expiry. Do not copy
+plaintext credentials into Git, Issues, chat, logs or command arguments.
+
+Run the existing **Storage interface smoke** workflow on `main`, or from the
+signed archive with an already-injected scoped JSON credential:
+
+```sh
+gh workflow run storage-interface-smoke.yml --repo strata-silica/storage-gitops --ref main
+python operations/interfaces/verify_harbor.py --credential-env HARBOR_INFRA_ROBOT --tag YOUR_UNIQUE_SMOKE_TAG
+```
+
+The probe exercises the same HTTP client as `storagectl`, pushes a tiny synthetic
+OCI image, pulls its manifest by digest and checks config-blob bytes. It also
+checks anonymous pull denial and denial of system configuration access. It
+retains the small owned smoke artifact and publishes only credential-free
+verification evidence. A successful API request alone does not prove OCI push,
+pull, integrity or Kubernetes node download health.

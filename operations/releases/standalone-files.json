@@ -20,5 +20,6 @@
   "api/harbor/LICENSE",
   "api/ceph/openapi.json",
   "operations/interfaces/install.py",
-  "api/NOTICE.md"
+  "api/NOTICE.md",
+  "operations/interfaces/verify_harbor.py"
 ]
