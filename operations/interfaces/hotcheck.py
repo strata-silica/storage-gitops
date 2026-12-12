@@ -3,6 +3,7 @@
 import argparse
 import datetime
 import json
+import os
 import re
 import subprocess
 import uuid
@@ -206,6 +207,63 @@ class Harbor:
         require(self.api("DELETE", self.url)[0] in (200, 204))
 
 
+class Artifact(Harbor):
+    def __init__(self, args, name):
+        super().__init__(args, name)
+        self.credential = dict(
+            registry=args.harbor_url,
+            project=args.project,
+            username=os.environ["HARBOR_ROBOT_USER"],
+            password=os.environ["HARBOR_ROBOT_PASSWORD"],
+        )
+        self.path = (
+            "/api/v2.0/projects/"
+            + args.project
+            + "/repositories/storage-interface-smoke/artifacts/"
+        )
+        self.digests = []
+
+    def absent(self):
+        return all(
+            self.api("GET", self.path + ref)[0] == 404
+            for ref in [self.name, *self.digests]
+        )
+
+    def push(self, version):
+        from verify_harbor import verify
+
+        proof = verify(
+            self.credential, self.name, probe_revision=self.name + "-" + str(version)
+        )
+        digest = proof["manifestDigest"]
+        require(
+            re.fullmatch("sha256:[0-9a-f]{64}", digest) and digest not in self.digests
+        )
+        self.digests.append(digest)
+
+    def create(self):
+        self.push(1)
+
+    def update(self):
+        self.push(2)
+
+    def read(self):
+        status, _, raw = self.api("GET", self.path + self.name)
+        require(status == 200)
+        return self.digests.index(json.loads(raw)["digest"]) + 1
+
+    def delete(self):
+        for digest in reversed(self.digests):
+            status, _, raw = self.api("GET", self.path + digest)
+            require(status == 200)
+            artifact = json.loads(raw)
+            require(
+                artifact["digest"] == digest
+                and all(t["name"] == self.name for t in artifact.get("tags") or [])
+            )
+            require(self.api("DELETE", self.path + digest)[0] == 200)
+
+
 class RGW:
     def __init__(self, args, name):
         import boto3
@@ -256,7 +314,14 @@ class RGW:
         self.client.delete_bucket(Bucket=self.name)
 
 
-SERVICES = {"rbd": RBD, "cephfs": Files, "rclone": Files, "rgw": RGW, "harbor": Harbor}
+SERVICES = {
+    "artifact": Artifact,
+    "rbd": RBD,
+    "cephfs": Files,
+    "rclone": Files,
+    "rgw": RGW,
+    "harbor": Harbor,
+}
 
 
 def main(argv):
@@ -274,6 +339,7 @@ def main(argv):
     p.add_argument("--s3-url")
     p.add_argument("--region", default="us-east-1")
     p.add_argument("--harbor-url")
+    p.add_argument("--project")
     p.add_argument("--project-id", type=int)
     p.add_argument("--ca-file")
     p.set_defaults(
@@ -292,6 +358,11 @@ def main(argv):
             p.error("explicit context and configured pool or remote required")
     if a.service == "rgw" and not (a.s3_url or "").startswith("https://"):
         p.error("supply --s3-url https://...")
+    if a.service == "artifact" and (
+        not re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", a.harbor_url or "")
+        or not re.fullmatch(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", a.project or "")
+    ):
+        p.error("supply --harbor-url and --project")
     if a.service == "harbor" and (
         not (a.harbor_url or "").startswith("https://")
         or not a.project_id
