@@ -2,13 +2,29 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strata Silica · Storage API Reference</title><meta name="description" content="Interactive storage control, complete native Harbor, Rook, Ceph and Rclone API contracts."><meta name="referrer" content="no-referrer"><link rel="icon" href="data:,"><style>body{margin:0;font:15px system-ui;background:#fff;color:#172033}header{padding:16px 24px;border-bottom:1px solid #ddd}header a{color:#244eb5}details{max-width:1100px;margin:10px 0}code{background:#eef2f7;padding:2px 5px}</style></head><body>
 <header><a href="../">Strata Silica</a> · Storage API Reference
 <details open><summary>Use your own installation and authority · 使用自己的端点和权限</summary><p>Browse every native operation, select the target server, and authorize with your own scoped credential. Public documentation does not grant storage access. Private Rook/Ceph or browser CORS restrictions: start <code>storagectl console --help</code> and open its loopback URL for same-origin testing with your operator authority. Rook desired-state changes use supplier GitOps and the Storage control API. API acceptance and queued jobs do not establish completion.</p><p>No hosted request proxy, telemetry or credential persistence is enabled. <a href="../api/standard.json">Versioned API standard</a> · <a href="https://github.com/strata-silica/storage-gitops/blob/main/docs/infrastructure-interfaces.md">CLI and authentication</a></p></details></header>
+<header><form id="targets"><label>Harbor <input name="harbor" type="url" value="https://registry.re8ch.com"></label> <label>Rook <input name="rook" type="url" placeholder="https://your-kubernetes-api"></label> <label>Ceph <input name="ceph" type="url" placeholder="https://your-ceph-dashboard"></label> <label>Files <input name="rclone" type="url" placeholder="https://your-file-service"></label> <button>Use these installation endpoints</button><p>RE8CH Harbor is the initial example. Set your own endpoints for another installation. Credentials belong in Scalar authorization, never in these URLs.</p></form><p id="load-state" role="status">Loading native API contracts…</p></header>
 <div id="app"></div><script src="../assets/scalar.js"></script><script>
-Scalar.createApiReference('#app',{sources:[
+const definitions=[
 {title:'Storage control & customer reconcile',slug:'storage',url:'../api/control/openapi.json'},
-{title:'Harbor · complete native API',slug:'harbor',url:'../api/harbor/swagger.yaml'},
+{title:'Harbor · complete native API',slug:'harbor',url:'../api/harbor/swagger.json'},
 {title:'Rook · advanced storage CRDs',slug:'rook',url:'../api/rook/openapi.json'},
 {title:'Ceph · native Dashboard API',slug:'ceph',url:'../api/ceph/openapi.json'},
 {title:'Rclone · file API',slug:'rclone',url:'../api/rclone/openapi.json'},
-{title:'Local operator console & orchestration',slug:'console',url:'../api/console/openapi.json'}
-],customFetch:(input,init)=>fetch(input,Object.assign({},init,{credentials:'omit'})),proxyUrl:'',telemetry:false,persistAuth:false,showDeveloperTools:'never',hideClientButton:true});
+{title:'Local operator console & orchestration',slug:'console',url:'../api/console/openapi.json'}];
+let documents,reference;
+function show(){
+ const targets=new FormData(document.getElementById('targets'));
+ const sources=definitions.map((definition,index)=>{
+  const content=structuredClone(documents[index]);const target=targets.get(definition.slug);
+  if(target){const url=new URL(target);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error('Use a verified HTTPS endpoint without credentials, query or fragment.');
+   if(definition.slug==='harbor'){content.host=url.host;content.schemes=['https'];content.basePath=url.pathname.replace(/\/$/,'')+'/api/v2.0';}
+   else content.servers=[{url:url.href.replace(/\/$/,'')}];}
+  return {title:definition.title,slug:definition.slug,content};
+ });
+ const configuration={sources,customFetch:(input,init)=>fetch(input,Object.assign({},init,{credentials:'omit'})),proxyUrl:'',telemetry:false,persistAuth:false,showDeveloperTools:'never',hideClientButton:true};
+ if(reference)reference.updateConfiguration(configuration);else reference=Scalar.createApiReference('#app',configuration);
+ document.getElementById('load-state').textContent='Complete native contracts loaded. Requests use your chosen installation and authority.';
+}
+document.getElementById('targets').addEventListener('submit',event=>{event.preventDefault();try{show();}catch(error){document.getElementById('load-state').textContent=error.message;}});
+Promise.all(definitions.map(async definition=>{const response=await fetch(definition.url,{credentials:'omit'});if(!response.ok)throw Error('API contract unavailable');return response.json();})).then(values=>{documents=values;show();}).catch(()=>{document.getElementById('load-state').textContent='Could not load API contracts. Reload or use storagectl console.';});
 </script></body></html>
