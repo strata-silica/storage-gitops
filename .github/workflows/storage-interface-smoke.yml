@@ -1,0 +1,28 @@
+name: Storage interface smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: storage-interface-smoke-re8ch
+  cancel-in-progress: false
+jobs:
+  harbor:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release-executor-data-storage
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify scoped API, OCI push/pull, integrity and denials
+        env:
+          HARBOR_INFRA_ROBOT: '${{ secrets.HARBOR_INFRA_ROBOT }}'
+        run: |
+          python3 operations/interfaces/verify_harbor.py \
+            --tag "run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" > "$RUNNER_TEMP/harbor-evidence.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: harbor-interface-${{ github.run_id }}-${{ github.run_attempt }}
+          path: '${{ runner.temp }}/harbor-evidence.json'
+          if-no-files-found: error
+          retention-days: 30
