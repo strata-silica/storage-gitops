@@ -5,6 +5,7 @@
 <header><form id="targets"><label>Harbor <input name="harbor" type="url" value="https://registry.re8ch.com"></label> <label>Rook <input name="rook" type="url" placeholder="https://your-kubernetes-api"></label> <label>Ceph <input name="ceph" type="url" placeholder="https://your-ceph-dashboard"></label> <label>Files <input name="rclone" type="url" placeholder="https://your-file-service"></label> <button>Use these installation endpoints</button><p>RE8CH Harbor is the initial example. Set your own endpoints for another installation. Credentials belong in Scalar authorization, never in these URLs.</p></form><p id="load-state" role="status">Loading native API contracts…</p></header>
 <div id="app"></div><script src="../assets/scalar.js"></script><script>
 const definitions=[
+{title:'Running apps · RAM and VRAM',slug:'app',url:'../api/app/openapi.json'},
 {title:'Storage control & customer reconcile',slug:'storage',url:'../api/control/openapi.json'},
 {title:'Harbor · complete native API',slug:'harbor',url:'../api/harbor/swagger.json'},
 {title:'Rook · advanced storage CRDs',slug:'rook',url:'../api/rook/openapi.json'},

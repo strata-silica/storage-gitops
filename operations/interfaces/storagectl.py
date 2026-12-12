@@ -193,6 +193,12 @@ def ceph_schema(value):
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if arguments[:1] == ["history"]:
+        import check_history
+        return check_history.main(arguments[1:])
+    if arguments[:1] == ["app"]:
+        import app_runtime
+        return app_runtime.main(arguments[1:])
     if arguments[:1] == ["buffer"]:
         import buffers
         return buffers.main(arguments[1:])
@@ -214,6 +220,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', action='version', version='storagectl 1.2.0')
     commands = parser.add_subparsers(dest='service', required=True)
+    commands.add_parser("history",help="Inspect local HOT CHECK evidence")
+    commands.add_parser("app",help="Authorize live Redis and ComfyUI operations")
     commands.add_parser("buffer", help="Process-owned RAM and OpenCL GPU buffers")
     commands.add_parser("doctor", help="Production CRUD and cleanup checks")
     for group in groups:
