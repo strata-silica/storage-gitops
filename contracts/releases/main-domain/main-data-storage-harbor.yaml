@@ -21,7 +21,7 @@ spec:
     signer: https://github.com/strata-silica/storage-gitops/.github/workflows/storage-static-release.yml@refs/heads/main
     issuer: https://token.actions.githubusercontent.com
   authorization:
-    fieldManager: strata-silica/harbor-installation
+    fieldManager: strata-silica/harbor-service
     resources:
     - apps/Deployment
     - core/ConfigMap
@@ -40,7 +40,7 @@ spec:
     allowClusterScoped: false
     requireExisting: true
     forceConflictObjects:
-    - apps/Deployment/harbor/harbor-proxy
+    - core/ConfigMap/harbor/strata-harbor-api-cors
   inventory:
     digest: sha256:e97180c21ff339421200b28f422e889b1b70327e1bfa961a9600315aa50247c1
   lifecycle:
