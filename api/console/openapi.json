@@ -1,0 +1,305 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Strata Silica operator console API",
+    "version": "1.0.0",
+    "description": "Loopback-only client bridge. The browser session uses the operator who explicitly started storagectl console; this is not an anonymous remote administrator service. Private native APIs retain their provider authorization. Rook desired-state writes use GitOps/SSA."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8089"
+    }
+  ],
+  "security": [
+    {
+      "operatorSession": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "operatorSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "storage_session",
+        "description": "HttpOnly SameSite=Strict per-launch local session; exact Host and Origin required."
+      }
+    }
+  },
+  "paths": {
+    "/v1/reconcile": {
+      "post": {
+        "operationId": "reconcileCustomer",
+        "summary": "Dispatch supplier-owned customer reconcile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "customer"
+                ],
+                "properties": {
+                  "customer": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Native completed result or dispatch metadata"
+          },
+          "202": {
+            "description": "Client workflow accepted; poll status URL until succeeded/failed/unknown"
+          },
+          "400": {
+            "description": "Invalid request or native provider failure; ambiguous mutations are never replayed automatically"
+          },
+          "403": {
+            "description": "No authorized local session"
+          }
+        }
+      }
+    },
+    "/v1/rclone/command": {
+      "post": {
+        "operationId": "runNativeRcloneCommand",
+        "summary": "Bounded native copy/sync/check/bisync with filters and transfer options",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "command",
+                  "source",
+                  "destination"
+                ],
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "enum": [
+                      "copy",
+                      "copyto",
+                      "move",
+                      "moveto",
+                      "sync",
+                      "check",
+                      "cryptcheck",
+                      "bisync"
+                    ]
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "destination": {
+                    "type": "string"
+                  },
+                  "allowDelete": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "options": {
+                    "type": "object",
+                    "properties": {
+                      "transfers": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 32
+                      },
+                      "checkers": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 64
+                      },
+                      "retries": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10
+                      },
+                      "bwlimit": {
+                        "type": "string"
+                      },
+                      "include": {
+                        "type": "array",
+                        "maxItems": 32,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "exclude": {
+                        "type": "array",
+                        "maxItems": 32,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "dryRun": {
+                        "type": "boolean"
+                      },
+                      "download": {
+                        "type": "boolean"
+                      },
+                      "resync": {
+                        "type": "boolean"
+                      },
+                      "workdirId": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "Required persistent workspace state directory ID for native bisync; no arbitrary filesystem path."
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 86400,
+                    "default": 3600
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Native completed result or dispatch metadata"
+          },
+          "202": {
+            "description": "Client workflow accepted; poll status URL until succeeded/failed/unknown"
+          },
+          "400": {
+            "description": "Invalid request or native provider failure; ambiguous mutations are never replayed automatically"
+          },
+          "403": {
+            "description": "No authorized local session"
+          }
+        }
+      }
+    },
+    "/v1/rclone/workflows": {
+      "post": {
+        "operationId": "startRcloneWorkflow",
+        "summary": "Compose native operations with validated dependencies and durable client evidence",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "steps"
+                ],
+                "properties": {
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "request"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "needs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "request": {
+                          "type": "object",
+                          "description": "Native file operation or typed native command. Values can reference direct dependency output with {\"$from\":\"step#/field\"}."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Native completed result or dispatch metadata"
+          },
+          "202": {
+            "description": "Client workflow accepted; poll status URL until succeeded/failed/unknown"
+          },
+          "400": {
+            "description": "Invalid request or native provider failure; ambiguous mutations are never replayed automatically"
+          },
+          "403": {
+            "description": "No authorized local session"
+          }
+        }
+      }
+    },
+    "/v1/operations/{run_id}": {
+      "get": {
+        "operationId": "getOperation",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Durable operation state; no file contents, signed URLs or credentials in client reports"
+          },
+          "404": {
+            "description": "Unknown operation"
+          }
+        }
+      }
+    },
+    "/v1/rclone/workflows/{id}": {
+      "get": {
+        "operationId": "getRcloneWorkflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Durable operation state; no file contents, signed URLs or credentials in client reports"
+          },
+          "404": {
+            "description": "Unknown operation"
+          }
+        }
+      }
+    },
+    "/v1/capabilities": {
+      "get": {
+        "operationId": "getOperatorCapabilities",
+        "summary": "Read configured authority without exporting credentials or private endpoints",
+        "responses": {
+          "200": {
+            "description": "Configured provider availability and GitOps write authority"
+          }
+        }
+      }
+    }
+  }
+}

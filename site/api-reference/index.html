@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strata Silica · Storage API Reference</title><meta name="description" content="Interactive storage control, complete native Harbor, Rook, Ceph and Rclone API contracts."><meta name="referrer" content="no-referrer"><link rel="icon" href="data:,"><style>body{margin:0;font:15px system-ui;background:#fff;color:#172033}header{padding:16px 24px;border-bottom:1px solid #ddd}header a{color:#244eb5}details{max-width:1100px;margin:10px 0}code{background:#eef2f7;padding:2px 5px}</style></head><body>
+<header><a href="../">Strata Silica</a> · Storage API Reference
+<details open><summary>Use your own installation and authority · 使用自己的端点和权限</summary><p>Browse every native operation, select the target server, and authorize with your own scoped credential. Public documentation does not grant storage access. Private Rook/Ceph or browser CORS restrictions: start <code>storagectl console --help</code> and open its loopback URL for same-origin testing with your operator authority. Rook desired-state changes use supplier GitOps and the Storage control API. API acceptance and queued jobs do not establish completion.</p><p>No hosted request proxy, telemetry or credential persistence is enabled. <a href="../api/standard.json">Versioned API standard</a> · <a href="https://github.com/strata-silica/storage-gitops/blob/main/docs/infrastructure-interfaces.md">CLI and authentication</a></p></details></header>
+<div id="app"></div><script src="../assets/scalar.js"></script><script>
+Scalar.createApiReference('#app',{sources:[
+{title:'Storage control & customer reconcile',slug:'storage',url:'../api/control/openapi.json'},
+{title:'Harbor · complete native API',slug:'harbor',url:'../api/harbor/swagger.yaml'},
+{title:'Rook · advanced storage CRDs',slug:'rook',url:'../api/rook/openapi.json'},
+{title:'Ceph · native Dashboard API',slug:'ceph',url:'../api/ceph/openapi.json'},
+{title:'Rclone · file API',slug:'rclone',url:'../api/rclone/openapi.json'},
+{title:'Local operator console & orchestration',slug:'console',url:'../api/console/openapi.json'}
+],customFetch:(input,init)=>fetch(input,Object.assign({},init,{credentials:'omit'})),proxyUrl:'',telemetry:false,persistAuth:false,showDeveloperTools:'never',hideClientButton:true});
+</script></body></html>

@@ -1,0 +1,67 @@
+{
+  "apiVersion": "storage.strata-silica.com/customer-reconcile/v1",
+  "owner": "strata-silica/storage-gitops",
+  "customers": [
+    {
+      "id": "re8ch",
+      "invitation": "https://github.com/strata-silica/storage-gitops/issues/86",
+      "releases": [
+        {
+          "id": "rook-ceph",
+          "workflow": "ceph-static-release.yml",
+          "inputs": {
+            "release": "rook-ceph",
+            "action": "reconcile",
+            "execute": "true"
+          }
+        },
+        {
+          "id": "ceph-csi-drivers",
+          "workflow": "ceph-static-release.yml",
+          "inputs": {
+            "release": "ceph-csi-drivers",
+            "action": "reconcile",
+            "execute": "true"
+          }
+        },
+        {
+          "id": "rook-ceph-cluster",
+          "workflow": "ceph-static-release.yml",
+          "inputs": {
+            "release": "rook-ceph-cluster",
+            "action": "reconcile",
+            "execute": "true"
+          }
+        },
+        {
+          "id": "main-data-storage-harbor",
+          "workflow": "storage-static-release.yml",
+          "inputs": {
+            "contract": "contracts/releases/main-domain/main-data-storage-harbor.yaml",
+            "mode": "reconcile",
+            "execute": "true"
+          }
+        },
+        {
+          "id": "main-data-storage-cloud-disk",
+          "workflow": "storage-static-release.yml",
+          "inputs": {
+            "contract": "contracts/releases/main-domain/main-data-storage-cloud-disk.yaml",
+            "mode": "reconcile",
+            "execute": "true"
+          }
+        },
+        {
+          "id": "main-data-storage-toolhive-system",
+          "workflow": "storage-static-release.yml",
+          "inputs": {
+            "contract": "contracts/releases/main-domain/main-data-storage-toolhive-system.yaml",
+            "mode": "reconcile",
+            "execute": "true"
+          }
+        }
+      ],
+      "clusterRef": "re8ch"
+    }
+  ]
+}

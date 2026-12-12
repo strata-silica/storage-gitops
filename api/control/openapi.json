@@ -1,0 +1,128 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Strata Silica storage control API",
+    "version": "1.0.0",
+    "description": "Supplier-owned GitHub control plane. Dispatch acceptance is not completion; inspect run conclusion and scoped runtime artifacts. No platform tenant is required."
+  },
+  "servers": [
+    {
+      "url": "https://api.github.com"
+    }
+  ],
+  "security": [
+    {
+      "githubToken": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "githubToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Caller-owned GitHub authority for the supplier repository; actions write is required to dispatch."
+      }
+    }
+  },
+  "paths": {
+    "/repos/strata-silica/storage-gitops/actions/workflows/customer-reconcile.yml/dispatches": {
+      "post": {
+        "operationId": "reconcileInvitedCustomer",
+        "summary": "Reconcile the reviewed customer installation using supplier-owned protected workflows",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ref",
+                  "inputs"
+                ],
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "enum": [
+                      "main"
+                    ]
+                  },
+                  "inputs": {
+                    "type": "object",
+                    "required": [
+                      "customer"
+                    ],
+                    "properties": {
+                      "customer": {
+                        "type": "string",
+                        "description": "Reviewed installation ID from customers/reconcile.json; all selects all invitations"
+                      }
+                    }
+                  },
+                  "return_run_details": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Native workflow run metadata; execution is still asynchronous"
+          },
+          "204": {
+            "description": "Accepted without run details; not completion"
+          },
+          "403": {
+            "description": "Caller lacks supplier workflow authority"
+          },
+          "422": {
+            "description": "Invalid dispatch"
+          }
+        }
+      }
+    },
+    "/repos/strata-silica/storage-gitops/actions/runs/{run_id}": {
+      "get": {
+        "operationId": "getStorageOperation",
+        "summary": "Read native operation completion, outcome and artifact links",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Native GitHub workflow run; only completed plus scoped runtime evidence establishes acceptance"
+          }
+        }
+      }
+    },
+    "/repos/strata-silica/storage-gitops/actions/runs/{run_id}/artifacts": {
+      "get": {
+        "operationId": "getStorageEvidence",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Native evidence artifact metadata; inspect the specific accepted digest and independent observation"
+          }
+        }
+      }
+    }
+  }
+}

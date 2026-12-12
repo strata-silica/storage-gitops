@@ -1,0 +1,39 @@
+# Storage API standard and advanced use
+
+The [versioned standard](../api/standard.json) indexes complete, fingerprinted provider schemas and first-party control interfaces. [Scalar](https://strata-silica.github.io/storage-gitops/api-reference/) runs a pinned, self-hosted renderer with no hosted proxy, telemetry or saved authentication. Select your installation server and supply your own native credential. Public reference access does not grant customer access.
+
+## Native provider coverage
+
+Harbor retains all 203 operations from the upstream 2.15.1 schema, including projects, quotas, robot accounts, replication, retention, immutable tags, scanners, vulnerability reports, SBOM reports, signatures/accessories, audit logs and administration. A schema describes capabilities; the caller's native role determines which operations succeed. `storagectl harbor request` preserves native method, path, query and JSON body. Use `--header-env HEADER=ENV_NAME` for native custom headers without putting values in shell arguments. Basic robot credentials come from the documented environment variables. Do not store credentials in a workflow plan or repository.
+
+A scan is asynchronous: POST the artifact's `/scan` endpoint with `scan_type` equal to `vulnerability` or `sbom`, then poll the corresponding overview to native Success. Download `/additions/vulnerabilities` or `/additions/sbom` only after completion. Signing is an OCI/cosign operation, not an invented Harbor signing REST endpoint: sign the immutable registry digest, verify the signature identity and issuer, and attach/verify the native SBOM as an attestation. The supplier smoke workflow performs this sequence on its own private synthetic repository and publishes sanitized evidence. Harbor accessories list the resulting registry artifacts; a tag or HTTP 202 is not completion evidence.
+
+The published Rook schema is exported from the actual v1.20.3 API, retaining all 54 schemas. It covers pools, filesystems, subvolumes, object stores/users/realms/zones, mirroring, NFS, snapshots, bucket notifications/topics and advanced cluster storage configuration. `storagectl rook get <resource>.ceph.rook.io` reads native resources under the explicit operator context. Desired-state writes belong in the supplier's reviewed customer overlay and release contract, then the bounded cloud SSA executor. The browser bridge deliberately does not perform Rook writes. Storage topology and resilience settings remain installation-specific; publishing these APIs does not request or establish Ceph HA.
+
+Ceph preserves the native Dashboard API, including pools, filesystems, RBD, snapshots, RGW, health and task operations. Use the installation's own Dashboard token and trusted TLS. The operator-context bridge consumes the already configured native producer credential internally and verifies the exact Dashboard certificate. It never publishes that credential or opens the Kubernetes API to guests.
+
+## Local interactive console
+
+Install the signed storagectl release, then run `storagectl console --help`. Example:
+
+```sh
+storagectl console --context customer-a --harbor-url https://registry.example.com
+```
+
+Open the private, one-use launch URL printed in your terminal. It grants only your loopback browser session; do not share it. The server binds 127.0.0.1 on a random port, requires an exact Host and same Origin, and uses a per-port HttpOnly SameSite Strict cookie. Native requests retain paths, methods, query, content types and caller authorization. Rook is read-only; private Ceph and file APIs can use the explicit operator context. Each customer console has an independent port/session. Set provider URLs explicitly to use external installations. The public Harbor installation allows browser requests only from the exact supplier documentation origin and requires explicit visitor authorization, without ambient cookies. A private installation must opt in to its own CORS policy or use the local console.
+
+## Rclone orchestration
+
+The file API supports native storage objects plus asynchronous copy/sync jobs. `storagectl workflow --plan PLAN.json --report REPORT.json --context CUSTOMER` runs a client-side dependency graph with at most 64 steps, bounded concurrency and native job polling. The plan uses the file API operation names and arguments, `needs` dependencies, and `$from` references to a dependency result via JSON pointer. No extra cluster daemon or polling controller is installed. See [workflow format](../operations/interfaces/workflow.py) and the console OpenAPI for exact fields.
+
+The console also exposes typed native Rclone copy, copyto, move, moveto, sync, check, cryptcheck and bisync using preconfigured remote names. Include/exclude filters, bandwidth limits, transfers, checkers, retries, dry runs and verification options remain explicit. Destructive operations require `allowDelete`. Bisync requires a durable workdir ID under the mounted workspace; resync is explicit. Configuration editing and arbitrary shell commands are not delegated. Rclone always uses the installed config file rather than a shell-dependent default.
+
+Workflow reports are private, atomically written and contain operation/job IDs, states and result hashes, not file contents, signed URLs or credentials. Execution uses a process lock (Linux/macOS). `--resume` polls a known native job or skips an already completed step; missing jobs, expired native history, lost transport and interrupted mutation outcomes become unknown. Resolve unknown outcomes against native state before starting replacement work. Never blindly retry a sync or move. Reports cannot reconstruct nonpersisted outputs for a later dependency; resume fails safely in that case.
+
+## Customer reconcile and evidence
+
+`customers/reconcile.json` binds each invited customer to its exact clusterRef and approved supplier release contracts. The supplier-owned `customer-reconcile.yml` validates this binding, dispatches the existing protected publisher workflows, and waits for their actual conclusions. All runtime writes still use bounded cloud SSA. The legacy storage reconcile entrypoint only dispatches the supplier publisher and binds the expected accepted digest; it has no Kubernetes credential or OIDC grant.
+
+RE8CH is an invited bare-metal customer. Its domain reconcile cannot select supplier storage namespaces or renamed supplier contracts. Customer infrastructure grants narrowly scoped object access at invitation; the supplier owns internal desired state and ongoing reconcile. A second customer adds an independent invitation, cluster binding and contracts; changing a label on the RE8CH contract is rejected. No second installation is claimed until it actually exists.
+
+README renders one row per customer. Ceph combines CSI and storage evidence conservatively: both must exist and the worst/oldest relevant result bounds the badge. Public receipts show the customer name, immutable revision/digest, actual deployment outcome and dated health. Dispatch, authorization and configuration alone never render a healthy deployment.

@@ -96,6 +96,8 @@ spec:
         - mountPath: /tmp
           name: tmp
       - env:
+        - name: CLOUD_DISK_PUBLIC_ORIGIN
+          value: https://cloud-disk.service.re8ch.com
         - name: RCLONE_CONFIG
           value: /etc/rclone/rclone.conf
         - name: CLOUD_DISK_STATE
@@ -120,7 +122,7 @@ spec:
           value: http://$(NODE_IP):17891
         - name: NO_PROXY
           value: 127.0.0.1,localhost,.svc,.cluster.local,10.0.0.0/8,100.64.0.0/10
-        image: ghcr.io/strata-silica/cloud-disk-gateway@sha256:bfd14e05898db955e333e14bd437cb87085d737e55683c119dccc2bd28387c8f
+        image: ghcr.io/strata-silica/cloud-disk-gateway@sha256:9ccbfd470c5a12398087a5069d5c5fcb948e0e8e65a50bfee0cff714c6e667b7
         livenessProbe:
           httpGet:
             path: /health

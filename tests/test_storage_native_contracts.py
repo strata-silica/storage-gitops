@@ -20,9 +20,20 @@ class NativeStorageContractTests(unittest.TestCase):
         self.assertFalse(contract['spec']['lifecycle']['prune'])
         source = ROOT / contract['spec']['source']['path'] / 'resources.yaml'
         for obj in yaml.safe_load_all(source.read_text()):
-            self.assertEqual(obj['kind'], 'Deployment')
             self.assertEqual(obj['metadata']['namespace'], 'harbor')
-            self.assertEqual(obj['spec'], {'replicas': 1})
+            if obj['kind']=='ConfigMap':
+                self.assertEqual(obj['metadata']['name'],'strata-harbor-api-cors')
+                config=obj['data']['harbor.https.api-cors.conf']
+                self.assertIn('location /api/v2.0/',config)
+                self.assertIn('https://strata-silica.github.io',config)
+                self.assertNotIn('Allow-Credentials',config)
+                self.assertNotIn('Authorization:',config)
+            else:
+                self.assertEqual(obj['kind'],'Deployment')
+                if obj['metadata']['name']=='harbor-proxy':
+                    self.assertEqual(obj['spec']['replicas'],1)
+                    self.assertEqual(obj['spec']['template']['spec']['volumes'],[{'name':'strata-api-cors','configMap':{'name':'strata-harbor-api-cors'}}])
+                else:self.assertEqual(obj['spec'], {'replicas': 1})
 
     def test_supplier_cannot_publish_customer_database_compatibility_contracts(self):
         from main_domain_profile import validate_contract

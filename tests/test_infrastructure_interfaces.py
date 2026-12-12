@@ -19,6 +19,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
     def do_GET(self):
         self.seen.append((self.path, self.headers.get('Authorization')))
+        self.__class__.custom=self.headers.get('X-Accept-Vulnerabilities')
         if self.path == '/redirect':
             self.send_response(302); self.send_header('Location', '/leak'); self.end_headers(); return
         if self.path == '/denied':
@@ -48,6 +49,15 @@ class InfrastructureInterfaces(unittest.TestCase):
         with patch.dict(os.environ, {'FIXTURE_TOKEN':'fixture-only'}):
             with self.assertRaisesRegex(ValueError, '^service returned HTTP 403$'):
                 cli.request(self.args(bearer_env='FIXTURE_TOKEN'), '/denied')
+    def test_native_headers_use_environment_and_reject_transport_override(self):
+        with patch.dict(os.environ, {'FIXTURE_HEADER':'fixture-scan-policy'}):
+            cli.request(self.args(header_env=['X-Accept-Vulnerabilities=FIXTURE_HEADER']),'/projects')
+            self.assertEqual(Handler.custom,'fixture-scan-policy')
+            with self.assertRaisesRegex(ValueError,'transport headers'):
+                cli.request(self.args(header_env=['Host=FIXTURE_HEADER']),'/projects')
+        with patch.dict(os.environ, {'FIXTURE_HEADER':'bad\nheader'}):
+            with self.assertRaisesRegex(ValueError,'invalid HTTP header'):
+                cli.request(self.args(header_env=['X-Accept-Vulnerabilities=FIXTURE_HEADER']),'/projects')
     def test_redirect_does_not_forward_credential(self):
         start=len(Handler.seen)
         with patch.dict(os.environ, {'FIXTURE_TOKEN':'fixture-only'}):
@@ -106,6 +116,6 @@ class InfrastructureInterfaces(unittest.TestCase):
         installer=importlib.util.module_from_spec(spec);spec.loader.exec_module(installer)
         with tempfile.TemporaryDirectory() as prefix:
             executable=installer.install(ROOT,prefix)
-            self.assertEqual(subprocess.check_output([str(executable),'--version'],text=True).strip(),'storagectl 1.0.0')
+            self.assertEqual(subprocess.check_output([str(executable),'--version'],text=True).strip(),'storagectl 1.1.0')
             data=subprocess.check_output([str(executable),'rclone','schema'])
             self.assertEqual(json.loads(data)['openapi'],'3.0.3')

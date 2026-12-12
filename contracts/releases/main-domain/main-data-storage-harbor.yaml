@@ -24,6 +24,7 @@ spec:
     fieldManager: strata-silica/harbor-installation
     resources:
     - apps/Deployment
+    - core/ConfigMap
     objectNames:
     - harbor-core
     - harbor-jobservice
@@ -35,10 +36,13 @@ spec:
     - harbor-registry
     - harbor-registryctl
     - trivy-adapter
+    - strata-harbor-api-cors
     allowClusterScoped: false
     requireExisting: true
+    forceConflictObjects:
+    - apps/Deployment/harbor/harbor-proxy
   inventory:
-    digest: sha256:e032ffba4183fef2f3b754b185f74cd1b6d44d197a2b66aff7e47ed8e11e7acc
+    digest: sha256:e97180c21ff339421200b28f422e889b1b70327e1bfa961a9600315aa50247c1
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
