@@ -35,6 +35,8 @@ jobs:
           jsonschema.validate(json.load(open('customers/customers.json')), json.load(open('customers/schema.json')))
           PYSCHEMA
           python operations/customers/render_status.py
+      - name: Publish the complete API contracts and locked Scalar renderer
+        run: python operations/interfaces/publish_reference.py
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
