@@ -34,5 +34,6 @@
   "api/rook/openapi.json",
   "api/harbor/swagger.json",
   "operations/interfaces/verify_harbor_features.py",
-  "docs/storage-api.md"
+  "docs/storage-api.md",
+  "operations/interfaces/resources.py"
 ]

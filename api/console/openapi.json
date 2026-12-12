@@ -1,8 +1,8 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Strata Silica operator console API",
-    "version": "1.0.0",
+    "title": "Strata Silica Storage API",
+    "version": "1.2.0",
     "description": "Loopback-only client bridge. The browser session uses the operator who explicitly started storagectl console; this is not an anonymous remote administrator service. Private native APIs retain their provider authorization. Rook desired-state writes use GitOps/SSA."
   },
   "servers": [
@@ -22,6 +22,75 @@
         "in": "cookie",
         "name": "storage_session",
         "description": "HttpOnly SameSite=Strict per-launch local session; exact Host and Origin required."
+      }
+    },
+    "schemas": {
+      "StorageResult": {
+        "type": "object",
+        "required": [
+          "state",
+          "nativeStatus",
+          "result"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "completed"
+            ]
+          },
+          "nativeStatus": {
+            "type": "integer"
+          },
+          "result": {
+            "nullable": true
+          }
+        }
+      },
+      "TransferResult": {
+        "type": "object",
+        "required": [
+          "state",
+          "source",
+          "destination",
+          "sourceRetained"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "preview",
+              "verified"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "sourceRetained": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StorageError": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "nativeStatus": {
+            "type": "integer"
+          }
+        }
       }
     }
   },
@@ -297,6 +366,1684 @@
         "responses": {
           "200": {
             "description": "Configured provider availability and GitOps write authority"
+          }
+        }
+      }
+    },
+    "/v1/volume/list": {
+      "get": {
+        "tags": [
+          "volume"
+        ],
+        "operationId": "storage_volume_list",
+        "summary": "volume list via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "pool",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,8})$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/volume/create": {
+      "post": {
+        "tags": [
+          "volume"
+        ],
+        "operationId": "storage_volume_create",
+        "summary": "volume create via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pool",
+                  "name",
+                  "size"
+                ],
+                "properties": {
+                  "pool": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "size": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,17}(Ki|Mi|Gi|Ti)?$",
+                    "maxLength": 1024,
+                    "example": "32Gi"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/volume/inspect": {
+      "get": {
+        "tags": [
+          "volume"
+        ],
+        "operationId": "storage_volume_inspect",
+        "summary": "volume inspect via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "pool",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/snapshot/create": {
+      "post": {
+        "tags": [
+          "snapshot"
+        ],
+        "operationId": "storage_snapshot_create",
+        "summary": "snapshot create via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pool",
+                  "name",
+                  "snapshot"
+                ],
+                "properties": {
+                  "pool": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "snapshot": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/snapshot/clone": {
+      "post": {
+        "tags": [
+          "snapshot"
+        ],
+        "operationId": "storage_snapshot_clone",
+        "summary": "snapshot clone via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pool",
+                  "name",
+                  "snapshot",
+                  "targetPool",
+                  "target"
+                ],
+                "properties": {
+                  "pool": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "snapshot": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "targetPool": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "target": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/filesystem/list": {
+      "get": {
+        "tags": [
+          "filesystem"
+        ],
+        "operationId": "storage_filesystem_list",
+        "summary": "filesystem list via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/filesystem/shares": {
+      "get": {
+        "tags": [
+          "filesystem"
+        ],
+        "operationId": "storage_filesystem_shares",
+        "summary": "filesystem shares via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "filesystem",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/filesystem/create-share": {
+      "post": {
+        "tags": [
+          "filesystem"
+        ],
+        "operationId": "storage_filesystem_create_share",
+        "summary": "filesystem create-share via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "filesystem",
+                  "name"
+                ],
+                "properties": {
+                  "filesystem": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/filesystem/snapshot": {
+      "post": {
+        "tags": [
+          "filesystem"
+        ],
+        "operationId": "storage_filesystem_snapshot",
+        "summary": "filesystem snapshot via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "filesystem",
+                  "name",
+                  "snapshot"
+                ],
+                "properties": {
+                  "filesystem": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "snapshot": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/filesystem/clone": {
+      "post": {
+        "tags": [
+          "filesystem"
+        ],
+        "operationId": "storage_filesystem_clone",
+        "summary": "filesystem clone via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "filesystem",
+                  "name",
+                  "snapshot",
+                  "target"
+                ],
+                "properties": {
+                  "filesystem": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "snapshot": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "target": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bucket/list": {
+      "get": {
+        "tags": [
+          "bucket"
+        ],
+        "operationId": "storage_bucket_list",
+        "summary": "bucket list via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/bucket/create": {
+      "post": {
+        "tags": [
+          "bucket"
+        ],
+        "operationId": "storage_bucket_create",
+        "summary": "bucket create via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "owner"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "owner": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/capacity/inspect": {
+      "get": {
+        "tags": [
+          "capacity"
+        ],
+        "operationId": "storage_capacity_inspect",
+        "summary": "capacity inspect via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/task/list": {
+      "get": {
+        "tags": [
+          "task"
+        ],
+        "operationId": "storage_task_list",
+        "summary": "task list via ceph",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/pool/list": {
+      "get": {
+        "tags": [
+          "pool"
+        ],
+        "operationId": "storage_pool_list",
+        "summary": "pool list via rook",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/registry/health": {
+      "get": {
+        "tags": [
+          "registry"
+        ],
+        "operationId": "storage_registry_health",
+        "summary": "registry health via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": []
+      }
+    },
+    "/v1/registry/create": {
+      "post": {
+        "tags": [
+          "registry"
+        ],
+        "operationId": "storage_registry_create",
+        "summary": "registry create via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "project"
+                ],
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/registry/summary": {
+      "get": {
+        "tags": [
+          "registry"
+        ],
+        "operationId": "storage_registry_summary",
+        "summary": "registry summary via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/artifact/inspect": {
+      "get": {
+        "tags": [
+          "artifact"
+        ],
+        "operationId": "storage_artifact_inspect",
+        "summary": "artifact inspect via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64}|[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/artifact/scan": {
+      "post": {
+        "tags": [
+          "artifact"
+        ],
+        "operationId": "storage_artifact_scan",
+        "summary": "artifact scan via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "repository",
+                  "reference"
+                ],
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$",
+                    "maxLength": 1024
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^(sha256:[a-f0-9]{64}|[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact/generate-sbom": {
+      "post": {
+        "tags": [
+          "artifact"
+        ],
+        "operationId": "storage_artifact_generate_sbom",
+        "summary": "artifact generate-sbom via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Submitted only. Inspect the resource or native task before proceeding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "repository",
+                  "reference"
+                ],
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+                    "maxLength": 1024
+                  },
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$",
+                    "maxLength": 1024
+                  },
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^(sha256:[a-f0-9]{64}|[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact/sbom": {
+      "get": {
+        "tags": [
+          "artifact"
+        ],
+        "operationId": "storage_artifact_sbom",
+        "summary": "artifact sbom via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64}|[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/artifact/vulnerabilities": {
+      "get": {
+        "tags": [
+          "artifact"
+        ],
+        "operationId": "storage_artifact_vulnerabilities",
+        "summary": "artifact vulnerabilities via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64}|[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/artifact/accessories": {
+      "get": {
+        "tags": [
+          "artifact"
+        ],
+        "operationId": "storage_artifact_accessories",
+        "summary": "artifact accessories via harbor",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(sha256:[a-f0-9]{64}|[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})$",
+              "maxLength": 1024
+            }
+          }
+        ]
+      }
+    },
+    "/v1/transfer/plan": {
+      "post": {
+        "tags": [
+          "transfer"
+        ],
+        "operationId": "storage_transfer_plan",
+        "summary": "transfer plan via rclone",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use configured remote:directory paths in the operator context. Plan runs a dry run. Copy, backup and restore use immutable copy and one-way download verification. Verify only checks. Destination extras are retained.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "destination"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  },
+                  "destination": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/transfer/copy": {
+      "post": {
+        "tags": [
+          "transfer"
+        ],
+        "operationId": "storage_transfer_copy",
+        "summary": "transfer copy via rclone",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use configured remote:directory paths in the operator context. Plan runs a dry run. Copy, backup and restore use immutable copy and one-way download verification. Verify only checks. Destination extras are retained.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "destination"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  },
+                  "destination": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/transfer/verify": {
+      "post": {
+        "tags": [
+          "transfer"
+        ],
+        "operationId": "storage_transfer_verify",
+        "summary": "transfer verify via rclone",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use configured remote:directory paths in the operator context. Plan runs a dry run. Copy, backup and restore use immutable copy and one-way download verification. Verify only checks. Destination extras are retained.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "destination"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  },
+                  "destination": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/transfer/backup": {
+      "post": {
+        "tags": [
+          "transfer"
+        ],
+        "operationId": "storage_transfer_backup",
+        "summary": "transfer backup via rclone",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use configured remote:directory paths in the operator context. Plan runs a dry run. Copy, backup and restore use immutable copy and one-way download verification. Verify only checks. Destination extras are retained.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "destination"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  },
+                  "destination": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/transfer/restore": {
+      "post": {
+        "tags": [
+          "transfer"
+        ],
+        "operationId": "storage_transfer_restore",
+        "summary": "transfer restore via rclone",
+        "responses": {
+          "200": {
+            "description": "Provider result or verified transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Invalid input or provider failure. Do not replay ambiguous writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use configured remote:directory paths in the operator context. Plan runs a dry run. Copy, backup and restore use immutable copy and one-way download verification. Verify only checks. Destination extras are retained.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "destination"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  },
+                  "destination": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*:[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)*$",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
           }
         }
       }
