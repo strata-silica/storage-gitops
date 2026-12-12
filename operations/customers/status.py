@@ -1,6 +1,7 @@
 """Report current readiness without invoking installation or opening any writer."""
 
 import datetime
+import re
 import json
 import sys
 import subprocess
@@ -57,6 +58,41 @@ def inspect(row):
     return "healthy" if results and set(results) == {"healthy"} else "unknown"
 
 
+def native_ceph(report):
+    from ceph_health import command
+
+    try:
+        ceph = command(
+            "kubectl",
+            "get",
+            "cephcluster",
+            "rook-ceph",
+            "-n",
+            "rook-ceph",
+            "-o",
+            "json",
+        )["status"]["ceph"]
+        health = ceph["health"]
+        if health not in {"HEALTH_OK", "HEALTH_WARN", "HEALTH_ERR"}:
+            raise ValueError("unsupported native health")
+        codes = sorted(
+            code
+            for code in ceph.get("details", {})
+            if re.fullmatch("[A-Z0-9_]{1,80}", code)
+        )
+    except (KeyError, TypeError, ValueError, subprocess.SubprocessError, OSError):
+        health, codes = "unknown", []
+    states = report["readiness"]
+    release = "rook-ceph-cluster"
+    report["ceph"] = dict(
+        nativeHealth=health, alerts=codes, readinessIncludingSmoke=states[release]
+    )
+    if health in {"HEALTH_WARN", "HEALTH_ERR"}:
+        states[release] = "degraded"
+    elif health == "unknown" and states[release] == "healthy":
+        states[release] = "unknown"
+
+
 if __name__ == "__main__":
     rows = plan(json.loads((ROOT / "customers/reconcile.json").read_text()), "re8ch")[
         "include"
@@ -76,6 +112,8 @@ if __name__ == "__main__":
         observedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),
         readiness=states,
     )
+    if "rook-ceph-cluster" in states:
+        native_ceph(report)
     (ROOT / "status.json").write_text(json.dumps(report))
     print(json.dumps(report))
     sys.exit(set(states.values()) != {"healthy"})
