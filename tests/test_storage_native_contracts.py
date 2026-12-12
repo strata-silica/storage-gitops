@@ -18,6 +18,7 @@ class NativeStorageContractTests(unittest.TestCase):
         contract = yaml.safe_load((ROOT / 'contracts/releases/main-domain/main-data-storage-harbor.yaml').read_text())
         self.assertTrue(contract['spec']['authorization']['requireExisting'])
         self.assertFalse(contract['spec']['lifecycle']['prune'])
+        self.assertEqual(contract['spec']['lifecycle']['stages'][0],{'name':'configuration','kinds':['ConfigMap']})
         source = ROOT / contract['spec']['source']['path'] / 'resources.yaml'
         for obj in yaml.safe_load_all(source.read_text()):
             self.assertEqual(obj['metadata']['namespace'], 'harbor')
@@ -32,7 +33,7 @@ class NativeStorageContractTests(unittest.TestCase):
                 self.assertEqual(obj['kind'],'Deployment')
                 if obj['metadata']['name']=='harbor-proxy':
                     self.assertEqual(obj['spec']['replicas'],1)
-                    self.assertEqual(obj['spec']['template']['spec']['volumes'],[{'name':'strata-api-cors','configMap':{'name':'strata-harbor-api-cors'}}])
+                    self.assertEqual(obj['spec']['template']['spec']['volumes'],[{'name':'strata-api-cors','configMap':{'name':'strata-harbor-api-cors','items':[{'key':'nginx.conf','path':'nginx.conf'}]}}])
                 else:self.assertEqual(obj['spec'], {'replicas': 1})
 
     def test_supplier_cannot_publish_customer_database_compatibility_contracts(self):

@@ -70,6 +70,12 @@ spec:
       - name: strata-api-cors
         configMap:
           name: strata-harbor-api-cors
+          items:
+          - key: nginx.conf
+            path: nginx.conf
+    metadata:
+      annotations:
+        storage.strata-silica.com/nginx-config-sha256: 621b5e24ab9ddf00e0d74d44c21c1cbbae96ccbd08465188095a95e2f8c0e928
 ---
 apiVersion: apps/v1
 kind: Deployment
