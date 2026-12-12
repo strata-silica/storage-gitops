@@ -40,14 +40,19 @@ print("GitHub governance declarations are valid")
 
 release = (root / ".github/workflows/storage-static-release.yml").read_text()
 assert "inputs.contract" in release and "inputs.execute" in release
-assert "--server=https://kube-api.service.re8ch.com" in release
+assert "KUBE_API_SERVER: https://kube-api.service.re8ch.com" in release
+assert "KUBE_API_CA_PEM: '${{ secrets.KUBE_API_CA_PEM }}'" in release
+assert "python operations/releases/refresh_kubeconfig.py --initialize" in release
 assert "ssh -M" not in release
 for workflow_path in (root / ".github/workflows").glob("*.yml"):
     for job in yaml.safe_load(workflow_path.read_text())["jobs"].values():
         runner = job.get("runs-on")
         assert runner == "ubuntu-24.04", workflow_path
-assert "--retry-all-errors" in release and "--connect-timeout 10" in release
-assert "jq -er '.value | strings | select(length > 0)'" in release
+initializer = (root / "operations/releases/refresh_kubeconfig.py").read_text()
+assert "Kubernetes API CA is required" in initializer
+assert "ssl.PROTOCOL_TLS_CLIENT" in initializer
+assert "unexpected Kubernetes API endpoint" in initializer
+assert "Executor().actions_kube_token()" in initializer
 assert "operations/releases/ssa_executor.py" in release
 assert "--server-side" not in release  # the bounded executor owns SSA arguments
 assert "kubectl patch configmap" in release
