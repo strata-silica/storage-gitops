@@ -19,7 +19,7 @@ def profiles() -> dict[str, dict]:
         "workflow": ".github/workflows/storage-static-release.yml",
         "protectedEnvironment": "release-executor-data-storage",
         "audience": "https://kube-api.re8ch.com/release-executor-data-storage",
-        "kubernetesGroup": "github-actions:release-executor-data-storage",
+        "kubernetesGroup": "re8ch:release-executor:data-storage",
         "replay": {
             "workflow": ".github/workflows/storage-reconcile.yml",
             "environment": "release-reconciler-data-storage",

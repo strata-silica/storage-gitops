@@ -1,0 +1,100 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-core
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-jobservice
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-log
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-portal
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-postgresql
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-proxy
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-redis
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-registry
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-registryctl
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-trivy-adapter
+  namespace: harbor
+  labels:
+    storage.strata-silica.com/installation: re8ch
+spec:
+  replicas: 1

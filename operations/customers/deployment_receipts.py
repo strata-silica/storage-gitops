@@ -16,6 +16,7 @@ PRODUCERS = {
         'rook-ceph': 'rook-ceph', 'ceph-csi-drivers': 'ceph-csi-drivers',
         'rook-ceph-cluster': 'rook-ceph-cluster'},
     '.github/workflows/storage-static-release.yml': {
+        'main-data-storage-harbor': 'harbor',
         'main-data-storage-cloud-disk': 'cloud-disk',
         'main-data-storage-toolhive-system': 'cloud-disk-mcp'},
 }
