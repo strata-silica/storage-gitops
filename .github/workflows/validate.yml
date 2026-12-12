@@ -18,7 +18,6 @@ permissions:
   contents: read
 jobs:
   authority:
-    permissions: {contents: read, packages: write, id-token: write}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -40,6 +39,16 @@ jobs:
           path: dist/
           retention-days: 30
           if-no-files-found: error
+  publish-installer:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: authority
+    runs-on: ubuntu-24.04
+    permissions: {contents: read, packages: write, id-token: write}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: strata-storage-${{ github.sha }}
+          path: dist
       - uses: fluxcd/flux2/action@dede56a8fdcd1e0edca28630a979a51415bb56f8
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with: {version: '2.9.5'}
