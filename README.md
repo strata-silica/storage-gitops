@@ -41,7 +41,7 @@ invites the storage product. This is not a platform tenant or a shared product.
 | RE8CH | Ceph CSI | [![RE8CH CSI](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-ceph-csi-drivers-deployment.svg)](customers/deployments.json) |
 | RE8CH | Ceph storage | [![RE8CH Ceph](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rook-ceph-cluster-deployment.svg)](customers/deployments.json) |
 | RE8CH | Harbor | [![RE8CH Harbor](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-harbor-deployment.svg)](customers/deployments.json) |
-| RE8CH | Rclone storage | [![RE8CH Rclone](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rclone-storage-deployment.svg)](customers/deployments.json) |
+| RE8CH | Rclone CSI (optional) | [![RE8CH Rclone](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rclone-storage-deployment.svg)](customers/deployments.json) |
 
 Only a real supplier `applied` receipt with durable accepted digest can populate
 this register. Invitations, dry-runs and source CI never become deployments.
@@ -89,5 +89,7 @@ The file-management gateway and MCP service are built by `strata-silica/cloud-di
 
 | Service | Actual customer deployment |
 |---|---|
-| File management | ![RE8CH cloud-disk](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-deployment.svg) |
+| File management (bundled Rclone) | ![RE8CH cloud-disk](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-deployment.svg) |
 | File MCP | ![RE8CH cloud-disk-mcp](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-mcp-deployment.svg) |
+
+The `rclone-storage` badge covers the optional Rclone CSI installation. File management has its own bundled Rclone container and is reported by `cloud-disk`; one does not prove installation of the other.
