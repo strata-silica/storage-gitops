@@ -11,6 +11,16 @@ from urllib.parse import quote
 from storagectl import request
 
 
+class FeatureError(ValueError):pass
+
+
+def checked(args,label,path,method='GET',body=None):
+    try:return request(args,path,method,body)
+    except ValueError as error:
+        match=re.fullmatch(r'service returned HTTP ([0-9]{3})',str(error))
+        raise FeatureError('native '+label+' failed'+(' with HTTP '+match[1] if match else ' during transport or response validation')) from None
+
+
 def verify(credential,evidence,sbom_out,timeout=600):
     os.environ['STRATA_FEATURE_USER']=credential['username']
     os.environ['STRATA_FEATURE_PASSWORD']=credential['password']
@@ -20,11 +30,11 @@ def verify(credential,evidence,sbom_out,timeout=600):
     repository=evidence['repository'].split('/',1)[1]
     if repository!='storage-interface-smoke':raise ValueError('owned synthetic repository required')
     base='/api/v2.0/projects/'+quote(credential['project'],safe='')+'/repositories/'+quote(quote(repository,safe=''),safe='')+'/artifacts/'+quote(evidence['manifestDigest'],safe=':')
-    def get():return json.loads(request(args,base+'?with_scan_overview=true&with_sbom_overview=true&with_signature=true&with_accessory=true'))
+    def get():return json.loads(checked(args,'artifact overview',base+'?with_scan_overview=true&with_sbom_overview=true&with_signature=true&with_accessory=true'))
     current=get()
     for kind in ('vulnerability','sbom'):
         completed=(current.get('sbom_overview') or {}).get('scan_status')=='Success' if kind=='sbom' else any(s.get('scan_status')=='Success' for s in current.get('scan_overview',{}).values())
-        if not completed:request(args,base+'/scan','POST',json.dumps({'scan_type':kind}).encode())
+        if not completed:checked(args,'scan start',base+'/scan','POST',json.dumps({'scan_type':kind}).encode())
     deadline=time.monotonic()+timeout
     while True:
         value=get();vulns=list(value.get('scan_overview',{}).values());sbom=value.get('sbom_overview') or {}
@@ -37,13 +47,13 @@ def verify(credential,evidence,sbom_out,timeout=600):
     sbom_digest=sbom.get('sbom_digest','')
     if not re.fullmatch(r'sha256:[0-9a-f]{64}',sbom_digest):raise ValueError('native SBOM accessory digest is missing')
     sbom_base=base.rsplit('/',1)[0]+'/'+sbom_digest
-    raw=request(args,sbom_base+'/additions/sbom');payload=json.loads(raw)
+    raw=checked(args,'SBOM download',sbom_base+'/additions/sbom');payload=json.loads(raw)
     if payload.get('spdxVersion'):kind='spdxjson'
     elif payload.get('bomFormat')=='CycloneDX':kind='cyclonedx'
     else:raise ValueError('unsupported native SBOM report format')
     Path(sbom_out).write_bytes(raw)
-    request(args,base+'/additions/vulnerabilities')
-    accessories=json.loads(request(args,base+'/accessories'))
+    checked(args,'vulnerability download',base+'/additions/vulnerabilities')
+    accessories=json.loads(checked(args,'accessories list',base+'/accessories'))
     return {'nativeSBOM':'completed','nativeVulnerabilityAnalysis':'completed','sbomType':kind,
         'sbomDigest':sbom.get('sbom_digest'),'sbomFinishedAt':sbom.get('end_time'),
         'vulnerabilityFinishedAt':[s.get('end_time') for s in vulns],'accessoryCount':len(accessories)}
@@ -52,4 +62,5 @@ def verify(credential,evidence,sbom_out,timeout=600):
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--evidence',type=Path,required=True);p.add_argument('--sbom-out',type=Path,required=True);a=p.parse_args()
     try:print(json.dumps(verify(json.loads(os.environ['HARBOR_INFRA_ROBOT']),json.loads(a.evidence.read_text()),a.sbom_out),sort_keys=True))
+    except FeatureError as error:raise SystemExit(str(error)) from None
     except (ValueError,KeyError,OSError):raise SystemExit('native Harbor feature verification failed; no credential or provider response exported') from None
