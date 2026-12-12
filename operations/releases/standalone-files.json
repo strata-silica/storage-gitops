@@ -1,5 +1,6 @@
 [
   "operations/releases/storage.py",
+  "operations/releases/storage_probe.py",
   "operations/releases/ssa_executor.py",
   "operations/releases/ssa_compare.py",
   "operations/releases/existing_objects.py",

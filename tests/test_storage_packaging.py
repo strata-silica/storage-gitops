@@ -65,6 +65,9 @@ class StoragePackagingTests(unittest.TestCase):
             result = subprocess.run([sys.executable, str(product/'operations/releases/storage.py'), '--help'],
                                     cwd=root, env=env, text=True, capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stderr)
+            result = subprocess.run([sys.executable, str(product/'operations/releases/storage_probe.py'), '--help'],
+                                    cwd=root, env=env, text=True, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
             probe = 'import storage; print(storage.product_version())'
             version = subprocess.check_output([sys.executable, '-c', probe], cwd=root, env=env, text=True).strip()
             original = subprocess.check_output([sys.executable, '-c', probe], cwd=root,

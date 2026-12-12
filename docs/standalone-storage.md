@@ -25,7 +25,7 @@ python operations/releases/package_storage.py \
 ```
 
 The deterministic archive contains an explicit allowlist of delivery code,
-schemas, dependency pins and this runbook. It excludes customer profiles,
+schemas, the opt-in functional probe, dependency pins and this runbook. It excludes customer profiles,
 contracts, cluster values and GitHub workflows. `product-source.json` records the
 source revision and SHA-256 of each packaged file. Extract it and run the commands
 below from its `strata-storage` directory. Verify the archive digest against the
@@ -68,7 +68,8 @@ to install it.
 ## Prepare, review, build and publish
 
 Download a pinned chart archive from its upstream source and inspect its values.
-`examples/standalone/local-path-values.yaml` is an explicit single-node profile;
+The repository example `examples/standalone/local-path-values.yaml` (not part of
+the product package) is an explicit single-node profile;
 replace its node and path with reviewed customer settings. It defaults to Retain
 and never changes the cluster's default StorageClass.
 
