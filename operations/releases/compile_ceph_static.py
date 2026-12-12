@@ -35,7 +35,7 @@ STAGE_KINDS = [
     ("crd-schema", {"CustomResourceDefinition"}, False),
     ("cluster-rbac", {"ClusterRole", "ClusterRoleBinding", "Role", "RoleBinding"}, True),
     ("runtime", {"ServiceAccount", "ConfigMap", "Deployment", "DaemonSet", "Service"}, True),
-    ("custom-resources", {"Driver", "OperatorConfig", "CephCluster", "CephBlockPool", "CephFilesystem", "CephFilesystemSubVolumeGroup"}, False),
+    ("custom-resources", {"Driver", "OperatorConfig", "CephCluster", "CephBlockPool", "CephFilesystem", "CephFilesystemSubVolumeGroup", "CephObjectStore"}, False),
     ("storage-class", {"StorageClass"}, False),
 ]
 CLUSTER_KINDS = {"CustomResourceDefinition", "ClusterRole", "ClusterRoleBinding", "StorageClass", "CSIDriver"}
@@ -46,7 +46,7 @@ PLURALS = {
     "ServiceAccount": "serviceaccounts", "Role": "roles", "RoleBinding": "rolebindings",
     "ConfigMap": "configmaps", "Deployment": "deployments", "DaemonSet": "daemonsets", "Service": "services",
     "Driver": "drivers", "OperatorConfig": "operatorconfigs", "CephCluster": "cephclusters",
-    "CephBlockPool": "cephblockpools", "CephFilesystem": "cephfilesystems",
+    "CephObjectStore": "cephobjectstores", "CephBlockPool": "cephblockpools", "CephFilesystem": "cephfilesystems",
     "CephFilesystemSubVolumeGroup": "cephfilesystemsubvolumegroups",
 }
 
@@ -115,6 +115,7 @@ def api_group(version: str) -> str:
 
 
 def make_contract(entry: dict, documents: list[dict]) -> dict:
+    protected = PROTECTED + (["CephObjectStore"] if any(item["kind"] == "CephObjectStore" for item in documents) else [])
     inventory = [object_identity(item) for item in documents]
     stages = []
     assigned: set[str] = set()
@@ -147,10 +148,10 @@ def make_contract(entry: dict, documents: list[dict]) -> dict:
                               "allowClusterScoped": any(item["kind"] in CLUSTER_KINDS for item in documents),
                               "forceConflictObjects": force},
             "inventory": {"digest": digest(canonical(inventory))},
-            "lifecycle": {"prune": True, "healthTimeoutSeconds": 1200, "protectedKinds": PROTECTED,
-                          "deletionAllowlist": [identity for identity in inventory if identity.split("/")[1] not in PROTECTED],
+            "lifecycle": {"prune": True, "healthTimeoutSeconds": 1200, "protectedKinds": protected,
+                          "deletionAllowlist": [identity for identity in inventory if identity.split("/")[1] not in protected],
                           "dependencies": entry.get("dependsOn", []), "stages": stages,
-                          "manualRollbackKinds": PROTECTED},
+                          "manualRollbackKinds": protected},
         },
     }
 
@@ -163,7 +164,7 @@ def rbac_rule(items: list[dict], create: bool = False) -> list[dict]:
     result = []
     for (group, resource), names in sorted(grouped.items()):
         verbs = ["create"] if create else ["get", "patch", "update"]
-        if not create and not any(item["kind"] in PROTECTED for item in items if PLURALS[item["kind"]] == resource):
+        if not create and not any(item["kind"] in PROTECTED + ["CephObjectStore"] for item in items if PLURALS[item["kind"]] == resource):
             verbs.append("delete")
         if not create and resource in {"roles", "clusterroles"}:
             verbs.extend(["bind", "escalate"])
