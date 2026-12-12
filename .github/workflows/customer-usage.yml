@@ -3,7 +3,7 @@ name: customer-usage
 # Independent customers need no RE8CH backend or GitHub credentials in-cluster.
 on:
   workflow_run:
-    workflows: [Storage accepted reconcile, ceph-static-release]
+    workflows: [Storage customer reconcile, storage-static-release, ceph-static-release]
     types: [completed]
     branches: [main]
   schedule:
