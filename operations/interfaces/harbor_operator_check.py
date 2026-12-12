@@ -6,6 +6,8 @@ import os
 import subprocess
 import sys
 import uuid
+import re
+import time
 from pathlib import Path
 from console import exchange
 
@@ -38,13 +40,37 @@ def operator_check():
             json.dumps(body).encode() if body else None,
             headers,
         )
+        # A read may reach a transiently unauthenticated upstream. Never replay writes.
+        if method == "GET" and status in (401, 502, 503, 504):
+            time.sleep(3)
+            status, _, raw = exchange(
+                ORIGIN, "/api/v2.0/" + path, method, None, headers
+            )
         if status != expected:
             raise RuntimeError(f"{method} {path} returned HTTP {status}")
         return json.loads(raw) if raw.strip() else {}
 
+    def verify_no_probes():
+        for page in range(1, 101):
+            robots = request("GET", f"robots?page={page}&page_size=100", 200)
+            if not isinstance(robots, list):
+                raise RuntimeError("invalid robot inventory")
+            if any(
+                re.fullmatch(
+                    r".*" + re.escape(PROJECT) + r"\+hot-[0-9a-f]{16}", item["name"]
+                )
+                for item in robots
+            ):
+                raise RuntimeError("Previous disposable robot needs cleanup")
+            if len(robots) < 100:
+                print("Confirmed no disposable project robots remain")
+                return
+        raise RuntimeError("robot inventory truncated")
+
     project = request("GET", "projects/" + PROJECT, 200)
     if project["name"] != PROJECT:
         raise RuntimeError("unexpected project")
+    verify_no_probes()
     name = "hot-" + uuid.uuid4().hex[:16]
     permissions = [
         {"resource": "label", "action": a}
@@ -115,6 +141,7 @@ def operator_check():
     finally:
         request("DELETE", path, 200)
         request("GET", path, 404)
+        verify_no_probes()
         print("Temporary project probe robot removed and absence verified")
 
 
