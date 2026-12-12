@@ -17,7 +17,7 @@ spec:
     value: http://cloud-disk-internal.cloud-disk.svc.cluster.local:8081/internal/call
   groupRef:
     name: platform-admin-public
-  image: ghcr.io/strata-silica/cloud-disk-gateway@sha256:f373efddcb70cba7e03b5ff9aaf935f83fa6b81edaf14b473f48b6b5ddeaca23
+  image: ghcr.io/strata-silica/cloud-disk-gateway@sha256:bfd14e05898db955e333e14bd437cb87085d737e55683c119dccc2bd28387c8f
   mcpPort: 8088
   podTemplateSpec:
     metadata:

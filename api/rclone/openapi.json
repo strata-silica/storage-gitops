@@ -1,0 +1,665 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Strata-silica Rclone File API",
+    "version": "1.0.0",
+    "description": "Restricted file-management contract, not raw Rclone RC. Private infrastructure endpoint. Native rclone credentials stay in the service."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "liveness",
+        "security": [],
+        "description": "Process liveness only; does not prove backend storage readiness",
+        "responses": {
+          "200": {
+            "description": "Operation response; async transfers return jobId and must be polled with operation=job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "getOpenAPI",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operation response; async transfers return jobId and must be polled with operation=job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/call": {
+      "post": {
+        "operationId": "callFileOperation",
+        "security": [
+          {
+            "fileServiceBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/remotes"
+                  },
+                  {
+                    "$ref": "#/components/schemas/job"
+                  },
+                  {
+                    "$ref": "#/components/schemas/list"
+                  },
+                  {
+                    "$ref": "#/components/schemas/stat"
+                  },
+                  {
+                    "$ref": "#/components/schemas/read"
+                  },
+                  {
+                    "$ref": "#/components/schemas/mkdir"
+                  },
+                  {
+                    "$ref": "#/components/schemas/search"
+                  },
+                  {
+                    "$ref": "#/components/schemas/write"
+                  },
+                  {
+                    "$ref": "#/components/schemas/delete"
+                  },
+                  {
+                    "$ref": "#/components/schemas/link"
+                  },
+                  {
+                    "$ref": "#/components/schemas/copy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/move"
+                  },
+                  {
+                    "$ref": "#/components/schemas/sync"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "operation",
+                  "mapping": {
+                    "remotes": "#/components/schemas/remotes",
+                    "job": "#/components/schemas/job",
+                    "list": "#/components/schemas/list",
+                    "stat": "#/components/schemas/stat",
+                    "read": "#/components/schemas/read",
+                    "mkdir": "#/components/schemas/mkdir",
+                    "search": "#/components/schemas/search",
+                    "write": "#/components/schemas/write",
+                    "delete": "#/components/schemas/delete",
+                    "link": "#/components/schemas/link",
+                    "copy": "#/components/schemas/copy",
+                    "move": "#/components/schemas/move",
+                    "sync": "#/components/schemas/sync"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation response; async transfers return jobId and must be polled with operation=job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid operation, path or request; no operation is inferred to have succeeded"
+          },
+          "403": {
+            "description": "Missing or incorrect service credential"
+          }
+        }
+      }
+    },
+    "/transfer/{capability}": {
+      "get": {
+        "operationId": "downloadFile",
+        "description": "Single-use method/object-scoped capability link, expires in 600 seconds. Link is a credential.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "capability",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transfer complete",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid upload or capability"
+          },
+          "403": {
+            "description": "Invalid, expired or used download capability"
+          }
+        }
+      },
+      "put": {
+        "operationId": "uploadFile",
+        "description": "Single-use method/object-scoped capability link, expires in 600 seconds. Link is a credential.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "capability",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Content-Length",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 21474836480
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transfer complete"
+          },
+          "400": {
+            "description": "Invalid upload or capability"
+          },
+          "403": {
+            "description": "Invalid, expired or used download capability"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "fileServiceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Injected through the approved credential system; never place in source or argv"
+      }
+    },
+    "schemas": {
+      "remotes": {
+        "type": "object",
+        "required": [
+          "operation"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "remotes"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          }
+        }
+      },
+      "job": {
+        "type": "object",
+        "required": [
+          "operation",
+          "jobId"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "job"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "jobId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "list": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "list"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          }
+        }
+      },
+      "stat": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "stat"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          }
+        }
+      },
+      "read": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "read"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          }
+        }
+      },
+      "mkdir": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "mkdir"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          }
+        }
+      },
+      "search": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "search"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          },
+          "query": {
+            "type": "string",
+            "default": ""
+          }
+        }
+      },
+      "write": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote",
+          "base64"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "write"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          },
+          "base64": {
+            "type": "string",
+            "format": "byte",
+            "description": "At most 1 MiB decoded"
+          }
+        }
+      },
+      "delete": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote",
+          "path"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "delete"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          },
+          "recursive": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "link": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote",
+          "path"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "link"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "PUT"
+            ],
+            "default": "GET"
+          }
+        }
+      },
+      "copy": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote",
+          "destinationRemote"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "copy"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          },
+          "destinationRemote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destinationPath": {
+            "type": "string",
+            "default": ""
+          }
+        }
+      },
+      "move": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote",
+          "destinationRemote"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "move"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          },
+          "destinationRemote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destinationPath": {
+            "type": "string",
+            "default": ""
+          }
+        }
+      },
+      "sync": {
+        "type": "object",
+        "required": [
+          "operation",
+          "remote",
+          "destinationRemote",
+          "deleteDestination"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "sync"
+            ]
+          },
+          "traceId": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f-]+$"
+          },
+          "remote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 4096,
+            "default": ""
+          },
+          "destinationRemote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destinationPath": {
+            "type": "string",
+            "default": ""
+          },
+          "deleteDestination": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
+      }
+    }
+  }
+}

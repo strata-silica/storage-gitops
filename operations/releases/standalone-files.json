@@ -11,5 +11,14 @@
   "schemas/release-accepted-state.schema.json",
   "schemas/release-operation-result.schema.json",
   "requirements-standalone.txt",
-  "docs/standalone-storage.md"
+  "docs/standalone-storage.md",
+  "operations/interfaces/storagectl.py",
+  "api/interfaces.json",
+  "api/harbor/swagger.yaml",
+  "api/rclone/openapi.json",
+  "docs/infrastructure-interfaces.md",
+  "api/harbor/LICENSE",
+  "api/ceph/openapi.json",
+  "operations/interfaces/install.py",
+  "api/NOTICE.md"
 ]
