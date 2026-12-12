@@ -7,7 +7,7 @@ on:
       execute: {description: Explicitly apply the reviewed promoted bundle; false only verifies SSA admission, required: true, type: boolean, default: false}
       operation_id: {description: Optional legacy ReleaseOperation name; mutually exclusive with direct inputs, required: false, type: string}
       release: {description: Ceph release name for a direct cloud request, required: false, type: string}
-      action: {description: Bounded operation, required: true, default: reconcile, type: choice, options: [reconcile, force-reconcile, reset, suspend, resume, rollback]}
+      action: {description: Bounded operation, required: true, default: reconcile, type: choice, options: [observe, reconcile, force-reconcile, reset, suspend, resume, rollback]}
       approved_digest: {description: Optional reviewed digest; required for rollback, required: false, type: string}
       reason: {description: Audit reason, required: false, type: string}
       approval_ref: {description: Approval reference; required for rollback, required: false, type: string}
@@ -19,7 +19,7 @@ env:
   CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   infra:
-    if: github.ref == 'refs/heads/main' && !inputs.retire_osd_memory_ownership
+    if: github.ref == 'refs/heads/main' && inputs.action != 'observe' && !inputs.retire_osd_memory_ownership
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release-executor-ceph-infra
@@ -273,7 +273,7 @@ jobs:
         retention-days: 30
         if-no-files-found: error
   accept:
-    if: inputs.execute && github.ref == 'refs/heads/main' && !inputs.retire_osd_memory_ownership
+    if: inputs.execute && inputs.action != 'observe' && github.ref == 'refs/heads/main' && !inputs.retire_osd_memory_ownership
     needs: [infra, runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -378,7 +378,7 @@ jobs:
         if-no-files-found: ignore
 
   retire-osd-memory-ownership:
-    if: github.ref == 'refs/heads/main' && inputs.retire_osd_memory_ownership
+    if: github.ref == 'refs/heads/main' && inputs.action != 'observe' && inputs.retire_osd_memory_ownership
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release-executor-ceph-runtime
@@ -436,3 +436,31 @@ jobs:
         path: '${{ runner.temp }}/retirement-result.json'
         if-no-files-found: error
         retention-days: 30
+
+  observe:
+    if: github.ref == 'refs/heads/main' && inputs.action == 'observe' && !inputs.execute
+    permissions: {contents: read, id-token: write}
+    environment: release-executor-ceph-runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415
+        with: {version: v1.33.1}
+      - run: python -m pip install 'PyYAML>=6.0.2' 'jsonschema>=4.23'
+      - name: Read invited workloads
+        env:
+          KUBECONFIG: ${{ runner.temp }}/status.kubeconfig
+          KUBE_API_CA_PEM: ${{ secrets.KUBE_API_CA_PEM }}
+          KUBE_API_SERVER: https://kube-api.service.re8ch.com
+          EXECUTOR_AUDIENCE: https://kube-api.re8ch.com/release-executor-ceph-runtime
+          DOMAIN: ceph-runtime
+        run: |
+          python operations/releases/refresh_kubeconfig.py --initialize
+          python operations/customers/status.py "$DOMAIN"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: re8ch-status-ceph-runtime-${{ github.run_id }}-${{ github.run_attempt }}
+          path: status.json
+          if-no-files-found: error
