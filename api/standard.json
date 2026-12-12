@@ -1,0 +1,59 @@
+{
+  "apiVersion": "storage.strata-silica.com/api-standard/v1",
+  "owner": "strata-silica/storage-gitops",
+  "required": {
+    "format": "OpenAPI 3 for first-party interfaces; complete native OpenAPI 2/3 for providers",
+    "authentication": "caller-owned authority; no credentials in published documents",
+    "transport": "verified HTTPS; loopback operator console is explicit",
+    "asynchrony": "acceptance distinct from completed work; native job/run IDs and durable scoped evidence",
+    "compatibility": "preserve native paths, methods, query, content types, headers and authorization",
+    "errors": "native status retained; error bodies sanitized by client bridge",
+    "retries": "no automatic replay of ambiguous mutations",
+    "customerOwnership": "explicit reviewed invitation; supplier alone maintains internal reconcile",
+    "browser": "pinned self-hosted Scalar; no external proxy, telemetry or persisted authentication"
+  },
+  "documents": [
+    {
+      "id": "storage",
+      "path": "api/control/openapi.json",
+      "sha256": "38496431a1fe9b4d3a0f675ad3476caa09fb68c4e907438e09b3a801f43ac7ac",
+      "paths": 3,
+      "operations": 3
+    },
+    {
+      "id": "harbor",
+      "path": "api/harbor/swagger.yaml",
+      "sha256": "9be2b505d4c6baba40e6d646eac2b0aa4ff11f938727ae1eaa491ca01ebf71c7",
+      "paths": 135,
+      "operations": 203
+    },
+    {
+      "id": "rook",
+      "path": "api/rook/openapi.json",
+      "sha256": "cb6051f94cfc041f85f7e25b10df9bd2f20a9b1a427ad2299a838319d7bc66f2",
+      "paths": 76,
+      "operations": 209
+    },
+    {
+      "id": "ceph",
+      "path": "api/ceph/openapi.json",
+      "sha256": "304a97f3b590b0445d926cb553c7a5be439a5b34c8842002b7d79f79448e2d93",
+      "paths": 281,
+      "operations": 403
+    },
+    {
+      "id": "rclone",
+      "path": "api/rclone/openapi.json",
+      "sha256": "eec7cdd71c1de3c4aba387f52fa87e7f8d2ae74194d3ce2205f177726d53f020",
+      "paths": 4,
+      "operations": 5
+    },
+    {
+      "id": "console",
+      "path": "api/console/openapi.json",
+      "sha256": "18cd57f244856d9f11a11d9e5424eeb82bbf2d27a2befba9d09a58bc6511f1bc",
+      "paths": 6,
+      "operations": 6
+    }
+  ]
+}

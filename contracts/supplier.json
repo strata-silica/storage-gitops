@@ -78,5 +78,11 @@
       "role": "file-management-web-and-mcp",
       "visibility": "private"
     }
-  ]
+  ],
+  "customerReconcile": {
+    "repository": "strata-silica/storage-gitops",
+    "workflow": ".github/workflows/customer-reconcile.yml",
+    "registry": "customers/reconcile.json",
+    "customerDomainFallback": "forbidden"
+  }
 }

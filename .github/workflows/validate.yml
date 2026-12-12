@@ -32,6 +32,8 @@ jobs:
           mkdir -p dist
           python operations/releases/package_storage.py --revision "$GITHUB_SHA" \
             --output dist/strata-storage.tar.gz > dist/strata-storage.json
+      - name: Include checksum-locked Scalar renderer in the signed installer
+        run: python operations/interfaces/publish_reference.py --renderer-only dist/scalar.js
       - name: Preserve standalone product and digest evidence
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

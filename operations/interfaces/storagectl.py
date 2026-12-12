@@ -4,6 +4,7 @@ import argparse
 import base64
 import json
 import os
+import re
 from pathlib import Path
 import ssl
 import subprocess
@@ -124,6 +125,18 @@ def request(args, path, method='GET', body=None):
         if not user or not password:
             raise ValueError('basic credential environment variables are unset')
         headers['Authorization'] = 'Basic ' + base64.b64encode((user + ':' + password).encode()).decode()
+    for item in getattr(args, 'header_env', []):
+        name, separator, variable = item.partition('=')
+        if not separator or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", name):
+            raise ValueError('use --header-env HEADER=ENVIRONMENT_VARIABLE')
+        if name.lower() in {'host','content-length','connection','transfer-encoding','proxy-authorization','proxy-connection'}:
+            raise ValueError('transport headers cannot be overridden')
+        value = os.environ.get(variable)
+        if value is None:
+            raise ValueError('header environment variable is unset')
+        if name.lower() == 'authorization' and any(k.lower() == 'authorization' for k in headers):
+            raise ValueError('select one native credential source')
+        headers[name] = value
     if any('\r' in value or '\n' in value for value in headers.values()):
         raise ValueError('invalid HTTP header configuration')
     context = ssl.create_default_context(cafile=args.ca_file)
@@ -178,9 +191,20 @@ def ceph_schema(value):
 
 
 def main(argv=None):
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments[:1] == ['console']:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import console
+        return console.main(arguments[1:])
+    if arguments[:1] == ['workflow']:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import workflow_cli
+        return workflow_cli.main(arguments[1:])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', action='version', version='storagectl 1.0.0')
+    parser.add_argument('--version', action='version', version='storagectl 1.1.0')
     commands = parser.add_subparsers(dest='service', required=True)
+    commands.add_parser('console', help='Loopback Scalar console with this operator authority')
+    commands.add_parser('workflow', help='Run/resume a bounded native file workflow')
     for service in ('harbor', 'ceph', 'rclone'):
         p = commands.add_parser(service, help='Call the native API (JSON on stdout)')
         p.add_argument('--url', help='Service origin; Harbor uses /api/v2.0, Ceph uses /api paths')
@@ -194,6 +218,7 @@ def main(argv=None):
         p.add_argument('--password-env')
         p.add_argument('--timeout', type=float, default=30)
         p.add_argument('--accept', default='application/vnd.ceph.api.v1.0+json' if service == 'ceph' else 'application/json')
+        p.add_argument('--header-env', action='append', default=[], help='Direct HTTP header from HEADER=ENVIRONMENT_VARIABLE; no credential values in argv')
         p.add_argument('--body-file', help='JSON request file or - for stdin')
         p.add_argument('method', choices=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'schema'])
         p.add_argument('path', nargs='?')
@@ -204,15 +229,16 @@ def main(argv=None):
         p.add_argument('arguments', nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     try:
+        if getattr(args, 'context', None) and getattr(args, 'header_env', []):
+            raise ValueError('--header-env uses direct HTTP transport; native context transport has its own identity')
         if args.service in ('rook', 'ceph-cli', 'rclone-cli'):
             extra = args.arguments[1:] if args.arguments[:1] == ['--'] else args.arguments
             if args.service == 'rook':
                 if extra == ['schema']:
                     kubectl(args, ['get', '--raw', '/openapi/v3/apis/ceph.rook.io/v1'])
                 elif (2 <= len(extra) <= 3 and extra[0] == 'get'
-                      and extra[1] in ('cephclusters.ceph.rook.io', 'cephblockpools.ceph.rook.io',
-                          'cephfilesystems.ceph.rook.io', 'cephobjectstores.ceph.rook.io',
-                          'cephfilesystemsubvolumegroups.ceph.rook.io')
+                      and extra[1].endswith('.ceph.rook.io')
+                      and all(c.isalnum() or c in '.-' for c in extra[1])
                       and all(not value.startswith('-') for value in extra[1:])):
                     kubectl(args, extra + ['-o', 'json'])
                 else:
@@ -220,7 +246,7 @@ def main(argv=None):
             elif args.service == 'ceph-cli':
                 kubectl(args, ['exec', 'deployment/rook-ceph-tools', '--', 'ceph', *extra])
             else:
-                kubectl(args, ['exec', 'deployment/cloud-disk', '-c', 'rclone', '--', 'rclone', *extra])
+                kubectl(args, ['exec', 'deployment/cloud-disk', '-c', 'rclone', '--', 'rclone', '--config', '/etc/rclone/rclone.conf', *extra])
             return 0
         if args.method == 'schema' and (args.service == 'harbor' or not (args.context or args.url)):
             filename = 'swagger.yaml' if args.service == 'harbor' else 'openapi.json'

@@ -163,3 +163,7 @@ checks anonymous pull denial and denial of system configuration access. It
 retains the small owned smoke artifact and publishes only credential-free
 verification evidence. A successful API request alone does not prove OCI push,
 pull, integrity or Kubernetes node download health.
+
+## Interactive standard and advanced use
+
+See [Storage API standard and advanced use](storage-api.md) for Scalar, complete native provider coverage, local console, Rclone workflows and supplier-owned customer reconcile.

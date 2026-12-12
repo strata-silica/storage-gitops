@@ -1,7 +1,7 @@
 # storage-gitops
 
 <!-- gitops-status:start -->
-[![Reconcile](https://github.com/strata-silica/storage-gitops/actions/workflows/storage-reconcile.yml/badge.svg?branch=main)](https://github.com/strata-silica/storage-gitops/actions/workflows/storage-reconcile.yml?query=branch%3Amain)
+[![Reconcile](https://github.com/strata-silica/storage-gitops/actions/workflows/customer-reconcile.yml/badge.svg?branch=main)](https://github.com/strata-silica/storage-gitops/actions/workflows/customer-reconcile.yml?query=branch%3Amain)
 [![Contract validation](https://github.com/strata-silica/storage-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/strata-silica/storage-gitops/actions/workflows/validate.yml?query=branch%3Amain)
 
 These live badges show the latest workflow result on `main`, including scheduled
@@ -35,13 +35,11 @@ Strata-silica is the supplier; RE8CH supplies bare-metal cluster resources and
 invites the storage product. This is not a platform tenant or a shared product.
 [Supplier boundary](contracts/supplier.json) · [Customer installation register](customers/deployments.json).
 
-| Customer | Service | Actual supplier deployment and dated health |
-| --- | --- | --- |
-| RE8CH | Rook operator | [![RE8CH Rook](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rook-ceph-deployment.svg)](customers/deployments.json) |
-| RE8CH | Ceph CSI | [![RE8CH CSI](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-ceph-csi-drivers-deployment.svg)](customers/deployments.json) |
-| RE8CH | Ceph storage | [![RE8CH Ceph](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rook-ceph-cluster-deployment.svg)](customers/deployments.json) |
-| RE8CH | Harbor | [![RE8CH Harbor](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-harbor-deployment.svg)](customers/deployments.json) |
-| RE8CH | Rclone CSI (optional) | [![RE8CH Rclone](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rclone-storage-deployment.svg)](customers/deployments.json) |
+<!-- customer-deployments:start -->
+| Customer | Rook | Ceph (CSI + storage) | Harbor | Files (Rclone) | File MCP | Rclone CSI (optional) |
+| --- | --- | --- | --- | --- | --- | --- |
+| RE8CH | [![Rook](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rook-ceph-deployment.svg)](customers/deployments.json) | [![Ceph (CSI + storage)](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-ceph-deployment.svg)](customers/deployments.json) | [![Harbor](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-harbor-deployment.svg)](customers/deployments.json) | [![Files (Rclone)](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-deployment.svg)](customers/deployments.json) | [![File MCP](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-mcp-deployment.svg)](customers/deployments.json) | [![Rclone CSI (optional)](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rclone-storage-deployment.svg)](customers/deployments.json) |
+<!-- customer-deployments:end -->
 
 Only a real supplier `applied` receipt with durable accepted digest can populate
 this register. Invitations, dry-runs and source CI never become deployments.
@@ -87,11 +85,9 @@ authorization uses the explicitly accepted digest without inventing health proof
 
 The file-management gateway and MCP service are built by `strata-silica/cloud-disk-gateway` and delivered by this repository from immutable GHCR images. RE8CH is the invited infrastructure customer. Customer accounts and data volumes remain in the customer installation.
 
-| Service | Actual customer deployment |
-|---|---|
-| File management (bundled Rclone) | ![RE8CH cloud-disk](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-deployment.svg) |
-| File MCP | ![RE8CH cloud-disk-mcp](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-mcp-deployment.svg) |
 
 The `rclone-storage` badge covers the optional Rclone CSI installation. File management has its own bundled Rclone container and is reported by `cloud-disk`; one does not prove installation of the other.
 
 Infrastructure API/CLI integration: [native interface guide](docs/infrastructure-interfaces.md) and [versioned descriptor](api/interfaces.json). The signed GHCR installer includes `storagectl` and the OpenAPI documents.
+
+[Interactive Scalar API reference](https://strata-silica.github.io/storage-gitops/api-reference/) · [Versioned API standard](api/standard.json) · [Advanced storage operations](docs/storage-api.md)

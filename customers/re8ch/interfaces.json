@@ -13,7 +13,13 @@
         "repository:pull",
         "repository:push",
         "repository:list",
-        "artifact:read"
+        "artifact:read",
+        "scan:create",
+        "scan:read",
+        "scan:stop",
+        "sbom:create",
+        "sbom:read",
+        "sbom:stop"
       ],
       "expiresAt": 1804849424
     },

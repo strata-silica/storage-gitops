@@ -22,7 +22,9 @@
       "version": "v1.20.3",
       "schema": {
         "format": "openapi-3",
-        "discovery": "/openapi/v3/apis/ceph.rook.io/v1"
+        "discovery": "/openapi/v3/apis/ceph.rook.io/v1",
+        "path": "api/rook/openapi.json",
+        "sha256": "cb6051f94cfc041f85f7e25b10df9bd2f20a9b1a427ad2299a838319d7bc66f2"
       },
       "authentication": "customer Kubernetes RBAC",
       "cli": "storagectl rook --context CONTEXT get cephclusters.ceph.rook.io",
@@ -55,5 +57,8 @@
       "cli": "storagectl rclone-cli --context CONTEXT -- version",
       "rawRC": "private operator interface only; rc/list discovery, not the customer file API"
     }
-  }
+  },
+  "cliVersion": "1.1.0",
+  "standard": "api/standard.json",
+  "interactiveReference": "https://strata-silica.github.io/storage-gitops/api-reference/"
 }

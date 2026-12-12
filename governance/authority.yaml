@@ -16,6 +16,11 @@ spec:
     - single-writer-proof
     - flux-source-handoff
     - successful-shadow-validation
+  customerReconcile:
+    repository: strata-silica/storage-gitops
+    workflow: .github/workflows/customer-reconcile.yml
+    installations: customers/reconcile.json
+    customerDomainFallback: forbidden
   domains:
     ceph:
       disposition: cutover-approved
@@ -28,15 +33,12 @@ spec:
         - ceph-csi-drivers
         - rook-ceph-cluster
     data-storage:
-      disposition: migrate
+      disposition: cutover-approved
       currentEnvironments:
         - release-executor-data-storage
-        - release-reconciler-data-storage
       releases:
+        - main-data-storage-harbor
         - main-data-storage-cloud-disk
-        - main-data-storage-cluster-bootstrap
-        - main-data-storage-ops
-        - main-data-storage-pigsty-external
         - main-data-storage-toolhive-system
     bucket-object-storage:
       disposition: inventory

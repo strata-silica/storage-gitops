@@ -20,11 +20,6 @@ def profiles() -> dict[str, dict]:
         "protectedEnvironment": "release-executor-data-storage",
         "audience": "https://kube-api.re8ch.com/release-executor-data-storage",
         "kubernetesGroup": "strata-silica:storage-publisher:re8ch",
-        "replay": {
-            "workflow": ".github/workflows/storage-reconcile.yml",
-            "environment": "release-reconciler-data-storage",
-            "audience": "https://kube-api.re8ch.com/release-reconciler-data-storage",
-        },
     }}}
 
 

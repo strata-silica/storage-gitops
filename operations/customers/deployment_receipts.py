@@ -79,6 +79,17 @@ def badge(customer, service, receipt):
             'message': message, 'color': color, 'cacheSeconds': 1800}
 
 
+def combined_ceph_badge(customer, services):
+    receipts = [services.get(name) for name in ('ceph-csi-drivers', 'rook-ceph-cluster')]
+    if not all(r and r.get('execution') == 'applied' for r in receipts):
+        return badge(customer, 'ceph', None)
+    states = [r['health']['status'] for r in receipts]
+    state = 'degraded' if 'degraded' in states else 'healthy' if all(s == 'healthy' for s in states) else 'unknown'
+    # The older component date bounds the combined claim; never refresh old proof.
+    value = {'date': min(r['date'] for r in receipts), 'health': {'status': state}}
+    return badge(customer, 'ceph', value)
+
+
 def collect(run_id):
     run = json.loads(subprocess.check_output(['gh', 'api', f'repos/{REPO}/actions/runs/{run_id}'], text=True))
     with tempfile.TemporaryDirectory(prefix='supplier-receipt-') as temp:
@@ -132,6 +143,8 @@ def render(out, token=None):
         except (subprocess.SubprocessError, OSError, ValueError, KeyError):
             pass  # Preserve only dated evidence; never turn lookup failure green.
     for customer in data['customers']:
+        (out/(customer['id']+'-ceph-deployment.json')).write_text(
+            json.dumps(combined_ceph_badge(customer['name'], customer['services']), indent=2)+'\n')
         for service, receipt in customer['services'].items():
             if receipt:
                 if receipt['execution'] != 'applied' or not receipt['run'].startswith('https://github.com/'+REPO+'/actions/runs/'):

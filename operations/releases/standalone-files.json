@@ -21,5 +21,18 @@
   "api/ceph/openapi.json",
   "operations/interfaces/install.py",
   "api/NOTICE.md",
-  "operations/interfaces/verify_harbor.py"
+  "operations/interfaces/verify_harbor.py",
+  "operations/interfaces/console.py",
+  "operations/interfaces/workflow.py",
+  "operations/interfaces/workflow_cli.py",
+  "operations/interfaces/publish_reference.py",
+  "api/scalar.lock.json",
+  "api/SCALAR-LICENSE.txt",
+  "api/standard.json",
+  "api/control/openapi.json",
+  "api/console/openapi.json",
+  "api/rook/openapi.json",
+  "api/harbor/swagger.json",
+  "operations/interfaces/verify_harbor_features.py",
+  "docs/storage-api.md"
 ]
