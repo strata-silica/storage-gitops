@@ -7,7 +7,7 @@ on:
     - cron: '43 */6 * * *'
   workflow_dispatch:
   workflow_run:
-    workflows: [ceph-static-release]
+    workflows: [ceph-static-release, storage-static-release]
     types: [completed]
 permissions:
   contents: read
