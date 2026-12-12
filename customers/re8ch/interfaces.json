@@ -19,7 +19,9 @@
         "scan:stop",
         "sbom:create",
         "sbom:read",
-        "sbom:stop"
+        "sbom:stop",
+        "artifact-addition:read",
+        "accessory:list"
       ],
       "expiresAt": 1804849424
     },
