@@ -482,6 +482,11 @@ class Executor:
         if ref["kind"] != "Job" and status.get("observedGeneration", 0) < generation:
             return False, "generation not observed"
         spec = live.get("spec", {})
+        if ref["kind"] == "Deployment":
+            desired = spec.get("replicas", 1)
+            if (status.get("updatedReplicas", 0) < desired
+                    or status.get("replicas", 0) != status.get("updatedReplicas", 0)):
+                return False, "deployment rollout is incomplete"
         if ref["kind"] in {"Deployment", "StatefulSet"}:
             desired = spec.get("replicas", 1)
             return status.get("availableReplicas", 0) >= desired, "replicas unavailable"

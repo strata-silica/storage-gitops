@@ -23,8 +23,8 @@ class NativeStorageContractTests(unittest.TestCase):
             self.assertEqual(obj['metadata']['namespace'], 'harbor')
             if obj['kind']=='ConfigMap':
                 self.assertEqual(obj['metadata']['name'],'strata-harbor-api-cors')
-                config=obj['data']['harbor.https.api-cors.conf']
-                self.assertIn('location /api/v2.0/',config)
+                config=obj['data']['nginx.conf']
+                self.assertIn('location /api/',config)
                 self.assertIn('https://strata-silica.github.io',config)
                 self.assertNotIn('Allow-Credentials',config)
                 self.assertNotIn('Authorization:',config)

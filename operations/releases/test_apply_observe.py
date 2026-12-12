@@ -82,12 +82,23 @@ class Runner:
             return subprocess.CompletedProcess(argv, 1, "", "field manager conflict")
         if argv[:2] == ["kubectl", "get"]:
             body = self.live or {"metadata": {"generation": 2}, "spec": {"replicas": 1},
-                                 "status": {"observedGeneration": 2, "availableReplicas": 1}}
+                                 "status": {"observedGeneration": 2, "availableReplicas": 1, "updatedReplicas": 1, "replicas": 1}}
             return subprocess.CompletedProcess(argv, 0, json.dumps(body), "")
         if argv[:3] == ["flux", "pull", "artifact"] and self.pulled_bundle:
             Path(argv[argv.index("--output") + 1], "release.bundle").write_bytes(self.pulled_bundle)
         return subprocess.CompletedProcess(argv, 0, "ok", "")
 class ApplyObserveTest(unittest.TestCase):
+    def test_old_available_replica_does_not_prove_new_rollout(self):
+        live={"metadata":{"generation":2},"spec":{"replicas":1},
+              "status":{"observedGeneration":2,"availableReplicas":1,"updatedReplicas":0,"replicas":1}}
+        ex=executor.Executor(runner=Runner(live=live))
+        ref={"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"demo","namespace":"demo"}}
+        self.assertFalse(ex.healthy(ref)[0])
+        live['status'].update(updatedReplicas=1,replicas=2)
+        self.assertFalse(ex.healthy(ref)[0])
+        live['status']['replicas']=1
+        self.assertTrue(ex.healthy(ref)[0])
+
     def test_apply_records_acceptance_without_claiming_health(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
