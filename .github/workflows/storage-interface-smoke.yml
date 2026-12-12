@@ -10,7 +10,8 @@ jobs:
   harbor:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
+    permissions: {contents: read, id-token: write}
     environment: release-executor-data-storage
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -20,9 +21,36 @@ jobs:
         run: |
           python3 operations/interfaces/verify_harbor.py \
             --tag "run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" > "$RUNNER_TEMP/harbor-evidence.json"
+      - name: Verify native completed SBOM and vulnerability reports
+        env:
+          HARBOR_INFRA_ROBOT: '${{ secrets.HARBOR_INFRA_ROBOT }}'
+        run: |
+          python3 operations/interfaces/verify_harbor_features.py \
+            --evidence "$RUNNER_TEMP/harbor-evidence.json" \
+            --sbom-out "$RUNNER_TEMP/harbor-native-sbom.json" > "$RUNNER_TEMP/harbor-features.json"
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: registry.re8ch.com
+          username: '${{ fromJSON(secrets.HARBOR_INFRA_ROBOT).username }}'
+          password: '${{ fromJSON(secrets.HARBOR_INFRA_ROBOT).password }}'
+      - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
+      - name: Native signature and SBOM attestation roundtrip
+        run: |
+          set -euo pipefail
+          image=$(python3 -c 'import json,os; v=json.load(open(os.environ["RUNNER_TEMP"]+"/harbor-evidence.json")); print(v["registry"].removeprefix("https://")+"/"+v["repository"]+"@"+v["manifestDigest"])')
+          kind=$(python3 -c 'import json,os; print(json.load(open(os.environ["RUNNER_TEMP"]+"/harbor-features.json"))["sbomType"])')
+          identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/storage-interface-smoke.yml@refs/heads/main"
+          cosign sign --yes "$image"
+          cosign verify --certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image" >/dev/null
+          cosign attest --yes --predicate "$RUNNER_TEMP/harbor-native-sbom.json" --type "$kind" "$image"
+          cosign verify-attestation --type "$kind" --certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image" >/dev/null
+          echo '{"signature":"verified","sbomAttestation":"verified"}' > "$RUNNER_TEMP/harbor-signatures.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: harbor-interface-${{ github.run_id }}-${{ github.run_attempt }}
-          path: '${{ runner.temp }}/harbor-evidence.json'
+          path: |
+            ${{ runner.temp }}/harbor-evidence.json
+            ${{ runner.temp }}/harbor-features.json
+            ${{ runner.temp }}/harbor-signatures.json
           if-no-files-found: error
           retention-days: 30
