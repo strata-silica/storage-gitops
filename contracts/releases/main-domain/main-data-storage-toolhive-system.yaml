@@ -27,6 +27,9 @@ spec:
     objectNames:
     - cloud-disk-mcp
     allowClusterScoped: false
+    requireExisting: true
+    forceConflictObjects:
+    - toolhive.stacklok.dev/MCPServer/toolhive-system/cloud-disk-mcp
   inventory:
     digest: sha256:08e38150e6ddf9725c7efbc10c24cf8d3ce6f3848d47d5013f8645afbeb5229e
   lifecycle:
