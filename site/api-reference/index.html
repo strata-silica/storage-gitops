@@ -21,7 +21,7 @@ function show(){
    else content.servers=[{url:url.href.replace(/\/$/,'')}];}
   return {title:definition.title,slug:definition.slug,content};
  });
- const configuration={sources,customFetch:(input,init)=>fetch(input,Object.assign({},init,{credentials:'omit'})),proxyUrl:'',telemetry:false,persistAuth:false,showDeveloperTools:'never',hideClientButton:true};
+ const configuration={sources,customFetch:(input,init)=>fetch(input,Object.assign({},init,{credentials:'omit'})),agent:{disabled:true},proxyUrl:'',telemetry:false,persistAuth:false,showDeveloperTools:'never',hideClientButton:true};
  if(reference)reference.updateConfiguration(configuration);else reference=Scalar.createApiReference('#app',configuration);
  document.getElementById('load-state').textContent='Complete native contracts loaded. Requests use your chosen installation and authority.';
 }
