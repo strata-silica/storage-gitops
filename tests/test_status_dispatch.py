@@ -26,3 +26,34 @@ class StatusTest(unittest.TestCase):
             self.assertIn("!inputs.execute", jobs["observe"]["if"])
             self.assertNotIn("shared_writer", str(jobs["observe"]))
             self.assertIn("operations/customers/status.py", str(jobs["observe"]))
+
+    def test_warning_survives_unavailable_smoke(self):
+        import sys
+        from unittest.mock import patch
+
+        sys.path.insert(
+            0, str(Path(__file__).resolve().parents[1] / "operations/customers")
+        )
+        import status
+
+        for native, expected in [
+            ("HEALTH_OK", "unknown"),
+            ("HEALTH_WARN", "degraded"),
+            ("HEALTH_ERR", "degraded"),
+        ]:
+            report = {"readiness": {"rook-ceph-cluster": "unknown"}}
+            with patch(
+                "ceph_health.command",
+                return_value={
+                    "status": {
+                        "ceph": {
+                            "health": native,
+                            "details": {"POOL_NO_REDUNDANCY": {}, "private text": {}},
+                        }
+                    }
+                },
+            ):
+                status.native_ceph(report)
+            self.assertEqual(report["ceph"]["alerts"], ["POOL_NO_REDUNDANCY"])
+            self.assertEqual(report["ceph"]["readinessIncludingSmoke"], "unknown")
+            self.assertEqual(report["readiness"]["rook-ceph-cluster"], expected)
