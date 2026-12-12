@@ -411,11 +411,16 @@ jobs:
         python operations/releases/refresh_kubeconfig.py --initialize
         echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
         echo 'EXECUTOR_AUDIENCE=https://kube-api.re8ch.com/release-executor-ceph-runtime' >> "$GITHUB_ENV"
+    - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+      with:
+        registry: ghcr.io
+        username: '${{ github.actor }}'
+        password: '${{ secrets.GITHUB_TOKEN }}'
     - name: Pull the one approved signed retirement context
       run: |
         set -euo pipefail
         mkdir -p "$RUNNER_TEMP/retirement-bundle"
-        flux pull artifact oci://registry.re8ch.com/functions-shared/ceph-release-rook-ceph-cluster@sha256:142e83819c1b24948931d444f8381d4ed1344501ce73a320ae7d9a06add63345 --output "$RUNNER_TEMP/retirement-bundle"
+        flux pull artifact oci://ghcr.io/strata-silica/storage-gitops-release/rook-ceph-cluster@sha256:142e83819c1b24948931d444f8381d4ed1344501ce73a320ae7d9a06add63345 --output "$RUNNER_TEMP/retirement-bundle"
     - name: "${{ inputs.execute && 'Execute the exact metadata-only retirement' || 'Preview the exact metadata-only retirement' }}"
       run: |
         set -euo pipefail

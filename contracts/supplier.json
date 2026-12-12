@@ -31,7 +31,6 @@
     "revision": "6c08b401a292f58a9f0d2e33c4268018f4644a66",
     "files": {
       "clusters/re8ch/components/harbor/harbor-registry-app.yaml": "sha256:12b58af62551b579ae2b9893cb865a08c9fe7e2e6b1efed63329ae0a7291a724",
-      "clusters/re8ch/components/harbor/harbor-registry-oss-esa-image-patch.yaml": "sha256:400975f7dba8ad811f5eb80d5f83c195f53e6e76413929df3117cedeeaa630c3",
       "clusters/re8ch/components/harbor/harbor-trivy-adapter.yaml": "sha256:17c148e0c5dd872035971d2dd9422d616a4bfff03f286ea7ceac39735c3dd13a",
       "clusters/re8ch/components/harbor/harbor-r640-storage-policy.yaml": "sha256:38fc4f32c2278bcf016d463a8ddaf19978541f65c9214ca8e61b54f2fc182fed",
       "clusters/re8ch/components/harbor/harbor-cluster-storage-stage.yaml": "sha256:a75f9dfaec665dfc9f0e846177cff365155aa0157a2753133f3a9577ffda29a9",
@@ -58,10 +57,24 @@
       "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/templates/storageclass.yaml": "sha256:61085cc019871b71a8b7dd40e35dfa27f44c0ded45542437fa355d178749501a",
       "clusters/re8ch/components/storage-fabric/vendor/csi-driver-rclone/values.yaml": "sha256:9750e763bf86b02f05d8bf95ce5f6764b0fba483d00645916a8a9d6d3b1dbbd5",
       "clusters/re8ch/components/storage-fabric/values.yaml": "sha256:3a4016fad355c1b745a799dfa60fc07331a06f6406ac7a42ca98f50abda733da"
+    },
+    "retiredLegacyInputs": {
+      "clusters/re8ch/components/harbor/harbor-registry-oss-esa-image-patch.yaml": "sha256:400975f7dba8ad811f5eb80d5f83c195f53e6e76413929df3117cedeeaa630c3"
     }
   },
   "installationIsPlatformTenant": false,
   "crossSupplierSuccessDependency": false,
   "writer": "bounded-cloud-ssa",
-  "customerReporting": "public-customer-name-and-scoped-execution-health-evidence"
+  "customerReporting": "public-customer-name-and-scoped-execution-health-evidence",
+  "productRepositories": [
+    {
+      "repository": "strata-silica/storage-gitops",
+      "role": "storage-delivery-and-installation"
+    },
+    {
+      "repository": "strata-silica/cloud-disk-gateway",
+      "role": "file-management-web-and-mcp",
+      "visibility": "private"
+    }
+  ]
 }

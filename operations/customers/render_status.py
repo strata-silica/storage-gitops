@@ -245,7 +245,7 @@ def render(registry: dict, out: Path, token: str | None, now: dt.datetime) -> di
     import sys
     sys.path.insert(0, str(Path(__file__).parent))
     from deployment_receipts import render as render_deployments
-    render_deployments(out)
+    render_deployments(out, token)
     # Local SVGs and Shields endpoints are generated from the same declaration.
     for path in out.glob('*.json'):
         badge = json.loads(path.read_text())

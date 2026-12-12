@@ -15,6 +15,16 @@ import ceph_cloud_request
 
 
 class CephObservationTest(unittest.TestCase):
+    def test_dependency_uses_accepted_execution_without_inventing_health(self):
+        state = {'releaseId':'rook-ceph', 'appliedDigest':'sha256:'+'a'*64,
+                 'acceptedDigest':'sha256:'+'a'*64, 'healthyDigest':'sha256:'+'b'*64}
+        self.assertTrue(ceph_cloud_request.dependency_accepted('rook-ceph', state))
+        for changed in ({'blocked':True}, {'suspended':True}, {'releaseId':'other'},
+                        {'acceptedDigest':'sha256:'+'c'*64}):
+            self.assertFalse(ceph_cloud_request.dependency_accepted('rook-ceph', {**state, **changed}))
+        legacy = {'releaseId':'rook-ceph', 'appliedDigest':'sha256:'+'a'*64, 'healthyDigest':'sha256:'+'a'*64}
+        self.assertTrue(ceph_cloud_request.dependency_accepted('rook-ceph', legacy))
+
     def test_pending_bundle_cannot_select_old_or_caller_digest(self):
         # Pending is a release state, not a permanent property of checked-in main.
         # A reviewed promotion fills this digest while this rejection stays tested.

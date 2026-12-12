@@ -6,6 +6,9 @@ on:
   schedule:
     - cron: '43 */6 * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: [ceph-static-release]
+    types: [completed]
 permissions:
   contents: read
   actions: read

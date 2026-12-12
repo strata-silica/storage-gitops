@@ -24,7 +24,8 @@ GitHub authority: `strata-silica/storage-gitops`.
 
 This repository is in the **cutover-approved** phase and owns the bounded
 data-storage release contracts. Ceph compiler and executor declarations are
-also cutover-approved for the three locked Ceph releases. Cluster mutation
+also cutover-approved for the three locked Ceph releases. Mixed-domain legacy
+contracts remain compatibility custody, not an expansion of product ownership. Cluster mutation
 remains gated by protected Environments, exact GitHub OIDC claims and contract
 allowlists.
 

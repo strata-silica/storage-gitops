@@ -83,6 +83,14 @@ def prepare(inputs: dict, *, run_id: str, actor: str, legacy: dict | None = None
     return resource, release
 
 
+def dependency_accepted(name, state):
+    # Execution continuity is independent of a dated runtime health observation.
+    accepted = state.get('acceptedDigest', state.get('healthyDigest'))
+    return (state.get('releaseId') == name and not state.get('blocked')
+            and not state.get('suspended') and bool(accepted)
+            and accepted == state.get('appliedDigest'))
+
+
 def main() -> int:
     parser=argparse.ArgumentParser()
     parser.add_argument('--inputs',type=Path,required=True)
@@ -98,8 +106,8 @@ def main() -> int:
         cm=json.loads(subprocess.check_output(['kubectl','get','configmap','ssa-state-'+name,'-n','rook-ceph','-o','json']))
         state=json.loads(cm.get('data',{}).get('accepted-state.json','{}'))
         validate_schema(state, 'release-accepted-state.schema.json')
-        if state.get('releaseId') != name or state.get('blocked') or state.get('suspended') or not state.get('healthyDigest') or state.get('healthyDigest') != state.get('appliedDigest'):
-            raise ValueError('Ceph dependency lacks healthy accepted state')
+        if not dependency_accepted(name, state):
+            raise ValueError('Ceph dependency lacks matching accepted execution state')
     args.output_dir.mkdir(parents=True,exist_ok=True)
     for name,value in [('operation-resource.json',resource),('static-release.json',release)]:
         (args.output_dir/name).write_bytes(canonical(value))
