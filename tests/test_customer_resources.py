@@ -71,6 +71,35 @@ class Resources(unittest.TestCase):
             api.http(b, "/v1/registry/create", "GET", {}, None)
         self.assertFalse(b.mock_calls)
 
+    def test_ceph_media_types(self):
+        paths = json.loads((ROOT / "api/ceph/openapi.json").read_text())["paths"]
+        for op, path in [
+            ("volume list", "/api/block/image"),
+            ("bucket list", "/api/rgw/bucket"),
+            ("volume create", "/api/block/image"),
+            ("bucket create", "/api/rgw/bucket"),
+        ]:
+            b = Mock()
+            b.native.return_value = (200, {}, b"[]")
+            api.run(
+                b,
+                op,
+                {
+                    k: {"size": "8Mi", "offset": "0"}.get(k, "demo")
+                    for k in api.OPS[op][2].split()
+                },
+            )
+            _, _, method, _, headers = b.native.call_args.args
+            responses = paths[path][method.lower()]["responses"]
+            self.assertTrue(
+                any(
+                    headers["Accept"] in v.get("content", {})
+                    for k, v in responses.items()
+                    if k.startswith("2")
+                ),
+                op,
+            )
+
     def test_denied(self):
         b = Mock()
         b.native.return_value = (403, {}, b"private")
