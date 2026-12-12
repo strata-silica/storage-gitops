@@ -9,6 +9,23 @@ from ssa_executor import Executor, load_archive
 from unified_bundle import canonical, digest
 
 
+def mcp_health(desired, live):
+    status = live.get('status', {})
+    generation = live.get('metadata', {}).get('generation')
+    ready = next((c for c in status.get('conditions', []) if c.get('type') == 'Ready'), {})
+    if live.get('spec', {}).get('image') != desired['spec']['image']:
+        return {'status': 'degraded', 'reason': 'MCP image differs from accepted bundle'}
+    if (not generation or status.get('observedGeneration') != generation
+            or ready.get('observedGeneration', generation) != generation):
+        return {'status': 'unknown', 'reason': 'MCP readiness is not bound to the current generation'}
+    replicas = desired['spec'].get('backendReplicas', desired['spec'].get('replicas', 1))
+    healthy = (status.get('phase') == 'Ready' and ready.get('status') == 'True'
+               and status.get('readyReplicas', 0) >= replicas)
+    return {'status': 'healthy' if healthy else 'degraded',
+            'reason': 'MCP controller observed accepted image generation and ready replicas' if healthy
+                      else 'MCP controller has not reported the desired ready replicas'}
+
+
 def observe(root, contract=None):
     operation_path = root / 'operation.json'
     bundle = root / 'pulled/release.bundle'
@@ -29,8 +46,24 @@ def observe(root, contract=None):
                         and digest(canonical(v)) == operation['contractDigest'])
         if os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL'):
             os.environ.setdefault('EXECUTOR_AUDIENCE', operation['github']['audience'])
-        healthy, reason = Executor().wait_healthy(objects, 0, contract['spec']['lifecycle'].get('healthChecks'))
-        observation['health'] = {'status': 'healthy' if healthy else 'degraded', 'reason': reason}
+        executor = Executor()
+        mcp_objects = [obj for obj in objects if obj['kind'] == 'MCPServer']
+        healthy, reason = executor.wait_healthy([obj for obj in objects if obj['kind'] != 'MCPServer'],
+                                               0, contract['spec']['lifecycle'].get('healthChecks'))
+        health = {'status': 'healthy' if healthy else 'degraded', 'reason': reason}
+        rank = {'healthy': 0, 'unknown': 1, 'degraded': 2}
+        for obj in mcp_objects:
+            live = json.loads(executor.command(['kubectl', 'get', 'mcpservers.toolhive.stacklok.dev',
+                obj['metadata']['name'], '-n', obj['metadata']['namespace'], '-o', 'json']).stdout)
+            scoped = mcp_health(obj, live)
+            observation['readinessEvidence'] = {
+                'kind': 'MCPServer', 'generation': live['metadata'].get('generation'),
+                'observedGeneration': live.get('status', {}).get('observedGeneration'),
+                'acceptedImageMatches': live.get('spec', {}).get('image') == obj['spec']['image'],
+                'readyReplicas': live.get('status', {}).get('readyReplicas', 0)}
+            if rank[scoped['status']] >= rank[health['status']]:
+                health = scoped
+        observation['health'] = health
     except Exception as error:
         # Never expose command input, decrypted values or raw API error bodies.
         observation['health'] = {'status': 'unknown', 'reason': 'Runtime observation unavailable (' + type(error).__name__ + ')'}
