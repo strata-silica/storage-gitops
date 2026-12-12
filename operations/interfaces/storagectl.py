@@ -193,6 +193,9 @@ def ceph_schema(value):
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if arguments[:1] == ["doctor"]:
+        import hotcheck
+        return hotcheck.main(arguments[1:])
     import resources
     groups = sorted({op.split()[0] for op in resources.OPS})
     if arguments and arguments[0] in groups:
@@ -208,6 +211,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', action='version', version='storagectl 1.2.0')
     commands = parser.add_subparsers(dest='service', required=True)
+    commands.add_parser("doctor", help="Production CRUD and cleanup checks")
     for group in groups:
         commands.add_parser(group, help='Customer storage operations')
     commands.add_parser('console', help='Loopback Scalar console with this operator authority')
