@@ -666,9 +666,14 @@ spec:
     message: executor create is outside the signed Ceph inventory
   - expression: has(object.metadata.annotations) && 'delivery.re8ch.com/release-id'
       in object.metadata.annotations && object.metadata.annotations['delivery.re8ch.com/release-id']
-      in ['rook-ceph','ceph-csi-drivers','rook-ceph-cluster'] && 'delivery.re8ch.com/operation-id'
-      in object.metadata.annotations
-    message: executor create requires release and operation audit annotations
+      in ['rook-ceph','ceph-csi-drivers','rook-ceph-cluster'] && ('delivery.re8ch.com/operation-id'
+      in object.metadata.annotations || (request.resource.group == 'ceph.rook.io'
+      && request.resource.resource == 'cephobjectstores' && request.namespace == 'rook-ceph'
+      && object.metadata.name == 'strata-objects' && object.metadata.annotations['delivery.re8ch.com/release-id']
+      == 'rook-ceph-cluster' && 'delivery.re8ch.com/artifact-digest' in object.metadata.annotations
+      && object.metadata.annotations['delivery.re8ch.com/artifact-digest'].matches('^sha256:[a-f0-9]{64}$')))
+    message: executor create requires release and operation audit annotations or the
+      RGW artifact digest
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
