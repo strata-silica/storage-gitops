@@ -35,6 +35,7 @@
   "api/harbor/swagger.json",
   "operations/interfaces/verify_harbor_features.py",
   "docs/storage-api.md",
+  "operations/interfaces/buffers.py",
   "operations/interfaces/hotcheck.py",
   "operations/interfaces/resources.py"
 ]

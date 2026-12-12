@@ -140,6 +140,74 @@ class Files(Native):
         self.run("deletefile", self.obj)
 
 
+class Bucket(Files):
+    """Use an existing S3 bucket or a configured bucket alias, never create a bucket."""
+
+    def __init__(self, args, name):
+        super().__init__(args, name)
+        self.base.extend(["--s3-no-check-bucket", "--s3-no-head=false"])
+        root = self.remote
+        if args.bucket:
+            root += args.bucket
+        details = json.loads(self.run("backend", "features", root))
+        remotes = {
+            r[0].rstrip(":"): r[1]
+            for r in (
+                line.split()
+                for line in self.run("listremotes", "--long").decode().splitlines()
+            )
+            if len(r) == 2
+        }
+        backend = details["Name"].split("{")[0]
+        require(
+            remotes.get(backend) == "s3" and details["Root"].strip("/"),
+            "bucket_required",
+        )
+        if args.bucket:
+            require(details["Root"].strip("/") == args.bucket, "unexpected_bucket")
+        self.root = root.rstrip("/")
+        self.obj = self.root + ("" if self.root.endswith(":") else "/") + name + ".bin"
+        self.mirror = "cephfs:" + name + ".restore"
+        self.payloads = [b"", os.urandom(262144), os.urandom(524291)]
+        self.receipts = []
+
+    def missing(self, path):
+        # S3 stat can return a virtual directory for a missing key.
+        parent = self.root if path == self.obj else "cephfs:"
+        key = self.name + (".bin" if path == self.obj else ".restore")
+        return not self.run(
+            "lsf", parent, "--include", "/" + key, "--max-depth", "1"
+        ).strip()
+
+    def absent(self):
+        return self.missing(self.obj) and self.missing(self.mirror)
+
+    def create(self):
+        self.run("rcat", self.obj, "--immutable", data=self.payloads[1])
+
+    def update(self):
+        self.run("rcat", self.obj, data=self.payloads[2])
+
+    def read(self):
+        import hashlib
+
+        data = self.run("cat", self.obj)
+        version = self.payloads.index(data)
+        require(self.missing(self.mirror))
+        self.run("copyto", self.obj, self.mirror, "--immutable", "--no-traverse")
+        try:
+            require(self.run("cat", self.mirror) == data)
+            self.receipts.append(
+                {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            )
+        finally:
+            self.run("deletefile", self.mirror)
+        return version
+
+    def delete(self):
+        self.run("deletefile", self.obj)
+
+
 class Harbor:
     def __init__(self, args, name):
         import console
@@ -315,6 +383,7 @@ class RGW:
 
 
 SERVICES = {
+    "bucket": Bucket,
     "artifact": Artifact,
     "rbd": RBD,
     "cephfs": Files,
@@ -332,10 +401,14 @@ def main(argv):
         action="store_true",
         help="Write and delete only generated probe objects on the selected live service",
     )
-    p.add_argument("--service", choices=SERVICES, required=True)
+    p.add_argument("--service", choices=[*SERVICES, "ram", "vram"], required=True)
     p.add_argument("--context")
     p.add_argument("--pool")
     p.add_argument("--remote")
+    p.add_argument(
+        "--bucket", help="Existing S3 bucket, omit for a configured bucket alias"
+    )
+    p.add_argument("--gpu-index", type=int, default=0)
     p.add_argument("--s3-url")
     p.add_argument("--region", default="us-east-1")
     p.add_argument("--harbor-url")
@@ -350,12 +423,18 @@ def main(argv):
     a = p.parse_args(argv)
     if a.service == "cephfs":
         a.remote = "cephfs"
-    if a.service in ("cephfs", "rbd", "rclone"):
+    if a.service in ("cephfs", "rbd", "rclone", "bucket"):
         if not a.context or not re.fullmatch(
             "[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,100}",
             (a.pool if a.service == "rbd" else a.remote) or "",
         ):
             p.error("explicit context and configured pool or remote required")
+    if a.bucket is not None and (
+        a.service != "bucket"
+        or not re.fullmatch("[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", a.bucket)
+        or ".." in a.bucket
+    ):
+        p.error("invalid S3 bucket")
     if a.service == "rgw" and not (a.s3_url or "").startswith("https://"):
         p.error("supply --s3-url https://...")
     if a.service == "artifact" and (
@@ -371,7 +450,24 @@ def main(argv):
         p.error("supply --harbor-url https://... and --project-id")
     name = "strata-hot-" + uuid.uuid4().hex
     try:
-        result = exercise(SERVICES[a.service](a, name), name)
+        if a.service in ("ram", "vram"):
+            import buffers
+
+            store = buffers.Store(
+                "ram" if a.service == "ram" else f"opencl:{a.gpu_index}"
+            )
+            try:
+                result = exercise(buffers.Probe(store, name), name)
+                result.update(device=store.device, bytes=buffers.CHUNK)
+                if store.gpu:
+                    result.update(unifiedMemory=store.gpu.unified)
+            finally:
+                store.close()
+        else:
+            adapter = SERVICES[a.service](a, name)
+            result = exercise(adapter, name)
+            if a.service == "bucket":
+                result.update(roundtrips=adapter.receipts)
     except Exception as e:
         result = dict(passed=False, stage="configure", error=type(e).__name__)
     result.update(
