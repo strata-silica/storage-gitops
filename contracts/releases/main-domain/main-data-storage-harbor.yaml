@@ -34,11 +34,11 @@ spec:
     - harbor-redis
     - harbor-registry
     - harbor-registryctl
-    - harbor-trivy-adapter
+    - trivy-adapter
     allowClusterScoped: false
     requireExisting: true
   inventory:
-    digest: sha256:bf2f8544e477e40e2bc786b70c1a5d711acdc593259671c2fbe170ef121a350d
+    digest: sha256:e032ffba4183fef2f3b754b185f74cd1b6d44d197a2b66aff7e47ed8e11e7acc
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

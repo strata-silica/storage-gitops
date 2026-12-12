@@ -92,7 +92,7 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: harbor-trivy-adapter
+  name: trivy-adapter
   namespace: harbor
   labels:
     storage.strata-silica.com/installation: re8ch

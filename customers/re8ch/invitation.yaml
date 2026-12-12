@@ -19,7 +19,7 @@ rules:
   - harbor-redis
   - harbor-registry
   - harbor-registryctl
-  - harbor-trivy-adapter
+  - trivy-adapter
   verbs:
   - get
   - patch
