@@ -6,6 +6,7 @@ import re
 import subprocess
 from urllib.parse import quote
 
+CEPH_VERSIONS = {"volume list": "2.0", "bucket list": "1.1"}
 IMAGE = "/api/block/image"
 SUB = "/api/cephfs/subvolume"
 ART = "/api/v2.0/projects/{project}/repositories/{repository}/artifacts/{reference}"
@@ -300,7 +301,7 @@ def run(bridge, op, values):
             data,
             {
                 "Content-Type": "application/json",
-                "Accept": "application/vnd.ceph.api.v1.0+json"
+                "Accept": f"application/vnd.ceph.api.v{CEPH_VERSIONS.get(op, '1.0')}+json"
                 if provider == "ceph"
                 else "application/json",
             },
@@ -385,7 +386,7 @@ def main(argv):
             console.Bridge(args), op, {k: getattr(args, k) for k in OPS[op][2].split()}
         )
     except console.InterfaceError as e:
-        status, out = e.status, {"error": e.category}
+        status, out = e.status, {"error": e.category, "status": e.status, "operation": op}
     except (ValueError, TypeError, OSError, subprocess.SubprocessError):
         status, out = (
             400,
