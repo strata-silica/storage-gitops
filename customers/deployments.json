@@ -23,7 +23,19 @@
           },
           "functionalAcceptance": "not-inferred"
         },
-        "ceph-csi-drivers": null,
+        "ceph-csi-drivers": {
+          "service": "ceph-csi-drivers",
+          "sourceRevision": "a8f0eadc6c9acbd770c79a96227cbf24e55edcb8",
+          "run": "https://github.com/strata-silica/storage-gitops/actions/runs/48920264070",
+          "artifactDigest": "sha256:ce99900f2cf81bf2745ebe2282323c237d021fbcbb11b618ad49396963c15da0",
+          "execution": "applied",
+          "date": "2026-12-12",
+          "health": {
+            "status": "healthy",
+            "date": "2026-12-12"
+          },
+          "functionalAcceptance": "not-inferred"
+        },
         "rook-ceph-cluster": {
           "service": "rook-ceph-cluster",
           "sourceRevision": "d5368f4abcdd2549e2cd0467a55ec354f50eed08",

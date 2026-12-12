@@ -1,0 +1,49 @@
+apiVersion: delivery.re8ch.com/v1alpha1
+kind: ReleaseContract
+metadata:
+  name: main-data-storage-harbor
+spec:
+  authorityDomain: data-storage
+  target:
+    cluster: re8ch
+    namespace: harbor
+  source:
+    renderer: kustomize
+    revision: github-main-reviewed
+    repository: strata-silica/storage-gitops
+    path: operations/releases/main-domain-ssa/main-data-storage-harbor
+  provenance:
+    repository: strata-silica/storage-gitops
+    workflow: .github/workflows/storage-static-release.yml
+    ref: refs/heads/main
+    environment: release-executor-data-storage
+    audience: https://kube-api.re8ch.com/release-executor-data-storage
+    signer: https://github.com/strata-silica/storage-gitops/.github/workflows/storage-static-release.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+  authorization:
+    fieldManager: strata-silica/harbor-installation
+    resources:
+    - apps/Deployment
+    objectNames:
+    - harbor-core
+    - harbor-jobservice
+    - harbor-log
+    - harbor-portal
+    - harbor-postgresql
+    - harbor-proxy
+    - harbor-redis
+    - harbor-registry
+    - harbor-registryctl
+    - trivy-adapter
+    allowClusterScoped: false
+    requireExisting: true
+  inventory:
+    digest: sha256:e032ffba4183fef2f3b754b185f74cd1b6d44d197a2b66aff7e47ed8e11e7acc
+  lifecycle:
+    prune: false
+    healthTimeoutSeconds: 300
+    protectedKinds:
+    - PersistentVolume
+    - PersistentVolumeClaim
+    - Secret
+    deletionAllowlist: []
