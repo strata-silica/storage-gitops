@@ -225,7 +225,7 @@ def handler(bridge,session,reports,launch=None):
                             launch_used=True;permitted=True
                 if not permitted:return self.reply(403,{'error':'open the one-time operator launch URL'})
                 sources=[{'title':s,'url':'/schema/'+s} for s in ['harbor','rook','ceph','rclone','console']]
-                config={'sources':sources,'proxyUrl':'','telemetry':False,'persistAuth':False,'hideClientButton':True}
+                config={'sources':sources,'agent':{'disabled':True},'proxyUrl':'','telemetry':False,'persistAuth':False,'hideClientButton':True}
                 page=('<!doctype html><title>Strata Silica operator console</title><p>Local operator authority · native credentials stay in this process. Rook writes use supplier GitOps.</p><div id="app"></div><script src="/scalar.js"></script><script>history.replaceState(null,"","/");Scalar.createApiReference("#app",Object.assign('+json.dumps(config)+',{customFetch:(input,init)=>fetch(input,{...init,credentials:"same-origin"})}));</script>').encode()
                 return self.reply(200,page,{'Content-Type':'text/html; charset=utf-8','Set-Cookie':self.cookie_name+'='+session+'; HttpOnly; SameSite=Strict; Path=/',
                     'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'"})
