@@ -65,26 +65,26 @@
         "rclone-storage": null,
         "cloud-disk": {
           "service": "cloud-disk",
-          "sourceRevision": "edad30ee74a64349e4e61da77dec5754513fffe5",
-          "run": "https://github.com/strata-silica/storage-gitops/actions/runs/48923264475",
+          "sourceRevision": "f4d6b6c56fa26b519b7c8bec7ebc141c15b9cb61",
+          "run": "https://github.com/strata-silica/storage-gitops/actions/runs/48924352627",
           "artifactDigest": "sha256:544c3fca99ce97de29cbc7d3702c34067a438bbb6d3615098eba97d0125de2dc",
           "execution": "applied",
           "date": "2026-12-12",
           "health": {
-            "status": "degraded",
+            "status": "healthy",
             "date": "2026-12-12"
           },
           "functionalAcceptance": "not-inferred"
         },
         "cloud-disk-mcp": {
           "service": "cloud-disk-mcp",
-          "sourceRevision": "edad30ee74a64349e4e61da77dec5754513fffe5",
-          "run": "https://github.com/strata-silica/storage-gitops/actions/runs/48923713799",
+          "sourceRevision": "f4d6b6c56fa26b519b7c8bec7ebc141c15b9cb61",
+          "run": "https://github.com/strata-silica/storage-gitops/actions/runs/48924357849",
           "artifactDigest": "sha256:5ccc10140e9ec3cb7c41d3d66e6d43f3f7a7c173324788690fdfc28766de0410",
           "execution": "applied",
           "date": "2026-12-12",
           "health": {
-            "status": "unknown",
+            "status": "healthy",
             "date": "2026-12-12"
           },
           "functionalAcceptance": "not-inferred"
