@@ -8,6 +8,21 @@ cephImage:
 
 toolbox:
   enabled: true
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: ["r640"]
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+    - key: scheduling.re8ch.com/capacity-window
+      operator: Equal
+      value: closed
+      effect: NoSchedule
 
 monitoring:
   enabled: false
