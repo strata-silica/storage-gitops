@@ -57,3 +57,31 @@ class HotCheck(unittest.TestCase):
         result = self.check()
         self.assertFalse(result["passed"])
         self.assertEqual(result["stage"], "verify_absent")
+
+
+class ArtifactGuard(unittest.TestCase):
+    def test_foreign_tag_blocks_delete(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import json
+
+        with patch.dict(
+            "os.environ", HARBOR_ROBOT_USER="test", HARBOR_ROBOT_PASSWORD="fixture"
+        ):
+            a = hotcheck.Artifact(
+                SimpleNamespace(
+                    harbor_url="https://example.org", project="test", project_id=None
+                ),
+                "owned",
+            )
+        a.digests = ["sha256:" + "a" * 64]
+        a.api = Mock(
+            return_value=(
+                200,
+                {},
+                json.dumps(dict(digest=a.digests[0], tags=[dict(name="foreign")])),
+            )
+        )
+        with self.assertRaises(RuntimeError):
+            a.delete()
+        self.assertEqual(a.api.call_count, 1)

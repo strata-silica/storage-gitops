@@ -29,7 +29,7 @@ def same_origin(origin, target):
     return target
 
 
-def verify(credential, tag):
+def verify(credential, tag, *, probe_revision=None):
     origin = credential['registry'].rstrip('/')
     url = urlsplit(origin)
     if url.scheme != 'https' or not url.hostname or url.path or url.username or url.password or url.query or url.fragment:
@@ -88,7 +88,7 @@ def verify(credential, tag):
     if not bearer:
         raise ValueError('native registry token was not issued')
     auth = {'Authorization':'Bearer ' + bearer}
-    config = json.dumps({'architecture':'amd64','os':'linux','config':{},
+    config = json.dumps({'architecture':'amd64','os':'linux','config':({'Labels':{'strata.hot':probe_revision}} if probe_revision else {}),
         'rootfs':{'type':'layers','diff_ids':[]}}, separators=(',', ':')).encode()
     config_digest = digest(config)
     upload, _ = exchange('POST', '/v2/' + repository + '/blobs/uploads/', b'', auth, (202,))

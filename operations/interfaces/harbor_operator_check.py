@@ -50,6 +50,14 @@ def operator_check():
         {"resource": "label", "action": a}
         for a in ("list", "create", "read", "update", "delete")
     ]
+    permissions.extend(
+        {"resource": resource, "action": action}
+        for resource, actions in (
+            ("repository", ("list", "pull", "push")),
+            ("artifact", ("read", "delete")),
+        )
+        for action in actions
+    )
     robot = request(
         "POST",
         "robots",
@@ -87,10 +95,27 @@ def operator_check():
             check=True,
             timeout=300,
         )
+        subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).with_name("storagectl.py")),
+                "doctor",
+                "--hot-check",
+                "--service",
+                "artifact",
+                "--harbor-url",
+                ORIGIN,
+                "--project",
+                PROJECT,
+            ],
+            env=env,
+            check=True,
+            timeout=220,
+        )
     finally:
         request("DELETE", path, 200)
         request("GET", path, 404)
-        print("Temporary project label robot removed and absence verified")
+        print("Temporary project probe robot removed and absence verified")
 
 
 if __name__ == "__main__":

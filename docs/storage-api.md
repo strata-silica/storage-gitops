@@ -74,3 +74,5 @@ storagectl doctor --hot-check --service harbor --harbor-url "$REGISTRY" --projec
 ```
 
 RBD creates a 4 MiB image and expands it to 8 MiB. CephFS uses the gateway cephfs remote. Rclone uses a named configured remote. Both overwrite a unique file. RGW requires boto3, an HTTPS endpoint, a private S3 principal with bucket and object CRUD, and no default object retention. Harbor checks project label CRUD using HARBOR_ROBOT_USER and HARBOR_ROBOT_PASSWORD. OCI transfers and supply chain verification run separately in the supplier smoke workflow.
+
+For actual OCI CRUD use `storagectl doctor --hot-check --service artifact --harbor-url "$REGISTRY" --project "$PROJECT"`. Run this in the supplier smoke project with repository list/pull/push and artifact read/delete. The check pushes two uniquely labelled manifests to one random tag in storage-interface-smoke, checks both digest and tag reads, deletes only those two digests and confirms both digests and the tag are absent. The supervised Harbor operator job also exercises project label CRUD. It removes its temporary project robot after the checks.
