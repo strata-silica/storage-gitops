@@ -28,11 +28,22 @@ jobs:
           python3 operations/interfaces/verify_harbor_features.py \
             --evidence "$RUNNER_TEMP/harbor-evidence.json" \
             --sbom-out "$RUNNER_TEMP/harbor-native-sbom.json" > "$RUNNER_TEMP/harbor-features.json"
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
-        with:
-          registry: registry.re8ch.com
-          username: '${{ fromJSON(secrets.HARBOR_INFRA_ROBOT).username }}'
-          password: '${{ fromJSON(secrets.HARBOR_INFRA_ROBOT).password }}'
+      - name: Authenticate native registry without exporting derived credentials
+        env:
+          HARBOR_INFRA_ROBOT: '${{ secrets.HARBOR_INFRA_ROBOT }}'
+        run: |
+          python3 - <<'PYLOGIN'
+          import json, os, subprocess
+          value=json.loads(os.environ['HARBOR_INFRA_ROBOT'])
+          for key in ('username','password'):
+              secret=value[key]
+              escaped=secret.replace('%','%25').replace('\r','%0D').replace('\n','%0A')
+              print('::add-mask::'+escaped,flush=True)
+          result=subprocess.run(['docker','login',value['registry'].removeprefix('https://'),
+              '--username',value['username'],'--password-stdin'],input=value['password'].encode(),
+              stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+          if result.returncode:raise SystemExit('Native registry authentication failed')
+          PYLOGIN
       - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
       - name: Native signature and SBOM attestation roundtrip
         run: |
