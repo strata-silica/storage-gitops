@@ -93,3 +93,5 @@ The file-management gateway and MCP service are built by `strata-silica/cloud-di
 | File MCP | ![RE8CH cloud-disk-mcp](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-mcp-deployment.svg) |
 
 The `rclone-storage` badge covers the optional Rclone CSI installation. File management has its own bundled Rclone container and is reported by `cloud-disk`; one does not prove installation of the other.
+
+Infrastructure API/CLI integration: [native interface guide](docs/infrastructure-interfaces.md) and [versioned descriptor](api/interfaces.json). The signed GHCR installer includes `storagectl` and the OpenAPI documents.

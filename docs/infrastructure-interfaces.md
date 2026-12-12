@@ -1,0 +1,132 @@
+# Infrastructure storage interfaces
+
+Strata-silica owns these contracts. A customer installation is not a platform tenant.
+The machine-readable entry point is [api/interfaces.json](../api/interfaces.json).
+The client and schemas ship in the signed GHCR storage installer. Pull its
+immutable digest with Flux, verify its signature, and extract the included
+`strata-storage.tar.gz`. Install with:
+
+```sh
+python strata-storage/operations/interfaces/install.py --prefix "$HOME/.local"
+storagectl --help
+storagectl harbor schema > harbor-swagger.yaml
+storagectl ceph schema > ceph-openapi.json
+storagectl rclone schema > rclone-openapi.json
+```
+
+Python 3 is
+sufficient for HTTP calls. Kubernetes calls additionally use the infrastructure
+caller's existing `kubectl` and explicit context. No kubeconfig, passwords or
+keys are shipped. There is no new resident gateway or shared platform adapter.
+
+## Harbor
+
+The complete Harbor 2.15.1 Swagger/OpenAPI 2.0 specification is pinned at
+[api/harbor/swagger.yaml](../api/harbor/swagger.yaml), with its upstream digest
+in the interface catalog. Preserve its native operation IDs when generating SDKs.
+API management is `/api/v2.0`; artifact bytes use OCI Distribution `/v2/`.
+Use Docker, Podman or ORAS for registry push/pull, not a management-API upload.
+Use a project-scoped native robot account for automation. Inject credentials
+through the approved credential system; the client accepts environment variable
+*names*, not passwords in argv, and does not implement interactive browser login.
+
+```sh
+python operations/interfaces/storagectl.py harbor schema > harbor-swagger.yaml
+python operations/interfaces/storagectl.py harbor --url "$HARBOR_ORIGIN" \
+  --user-env HARBOR_ROBOT_USER --password-env HARBOR_ROBOT_PASSWORD GET /projects
+python operations/interfaces/storagectl.py harbor --url "$HARBOR_ORIGIN" \
+  --user-env HARBOR_ROBOT_USER --password-env HARBOR_ROBOT_PASSWORD \
+  --body-file project.json POST /projects
+```
+
+Parameters and query strings follow the pinned upstream specification. Harbor
+repository names containing slashes must be URL-encoded as required by the
+upstream endpoint. API credentials do not automatically authenticate Docker.
+The upstream Harbor CLI is `goharbor/harbor-cli` v0.0.28; `storagectl` provides
+noninteractive JSON HTTP access independently of its local login/config prompts.
+
+## Rook and Ceph
+
+Rook's native management API is Kubernetes `ceph.rook.io/v1`; its schema comes
+from the actual customer's API server, rather than an invented REST facade.
+Use reviewed supplier GitOps and bounded cloud SSA for desired-state writes.
+The CLI reads Rook resources and schema using the caller's Kubernetes RBAC.
+
+```sh
+python operations/interfaces/storagectl.py rook --context "$KUBE_CONTEXT" schema > rook-openapi.json
+python operations/interfaces/storagectl.py rook --context "$KUBE_CONTEXT" get cephclusters.ceph.rook.io
+python operations/interfaces/storagectl.py ceph-cli --context "$KUBE_CONTEXT" -- status --format json
+```
+
+Native Ceph CLI execution uses the already-installed `rook-ceph-tools` toolbox.
+The native Rook plugin is also available upstream as `kubectl rook-ceph`.
+Ceph Dashboard is enabled with HTTPS in this installation. Its own API owns
+Ceph account/JWT authorization, with explicit versioned Accept headers.
+
+```sh
+python operations/interfaces/storagectl.py ceph --context "$KUBE_CONTEXT" schema > ceph-openapi.json
+python operations/interfaces/storagectl.py ceph --url "$CEPH_DASHBOARD_ORIGIN" \
+  --ca-file "$CEPH_TRUSTED_CA" --bearer-env CEPH_API_TOKEN GET /api/health/full
+```
+
+Schema discovery uses the authenticated toolbox Pod (`--toolbox-deployment` selects it). Native CephX
+service discovery selects the Dashboard endpoint; its public certificate is
+retrieved through the same native Ceph identity. TLS verifies that certificate
+and additionally pins the exact peer leaf. No private key is exported. This
+avoids relying on API-server-to-Pod Service proxy connectivity. The exported
+Ceph schema removes installation-specific Swagger host metadata and normalizes
+media schemas to OpenAPI 3. Direct HTTPS calls still verify the configured CA
+and hostname. Native Pod execution is an operator capability (`pods/exec`),
+not an end-user file-service permission.
+Do not grant toolbox execution merely to allow ordinary volume/file consumers.
+
+## Rclone file API and CLI
+
+The private file-service endpoint publishes `/openapi.json`; the same version
+is shipped at [api/rclone/openapi.json](../api/rclone/openapi.json). It documents
+all 13 existing file operations, async job polling and single-use transfers.
+It preserves the existing bearer authorization, path checks and audit trail.
+Raw Rclone RC and storage provider credentials are not exposed to customers.
+
+```sh
+python operations/interfaces/storagectl.py rclone --context "$KUBE_CONTEXT" schema > rclone-openapi.json
+python operations/interfaces/storagectl.py rclone --url "$PRIVATE_FILE_SERVICE_ORIGIN" \
+  --allow-http --bearer-env CLOUD_DISK_INTERNAL_TOKEN \
+  --body-file request.json POST /internal/call
+python operations/interfaces/storagectl.py rclone-cli --context "$KUBE_CONTEXT" -- version
+```
+
+An approved private HTTP service may explicitly opt in with `--allow-http`.
+The existing service is `cloud-disk-internal` in `cloud-disk`; network access and
+credentials must both be delegated to the infrastructure consumer. The client
+does not open a public route, bypass RBAC or broaden network policy. An
+authorized operator can instead use `--context` without `--url`: the request
+executes inside the existing gateway Pod using its already-injected credential,
+which never leaves that process. This operator transport requires `pods/exec`;
+ordinary consumers should use their delegated private endpoint and credential. For a list
+request, use `{"operation":"list","remote":"APPROVED_REMOTE","path":""}`.
+For copying, poll `{"operation":"job","jobId":"RETURNED_ID"}` until success
+or failure; acceptance is not completion. Mutations require the native caller's
+authority. Sync additionally requires explicit `deleteDestination: true`.
+
+`rclone-cli` invokes the version-matched binary in the existing Rclone container;
+it does not export its configuration. This is separate from optional Rclone CSI.
+
+## Automation behavior
+
+HTTP output is the native JSON response; nonzero exit means local, TLS,
+transport or HTTP failure. Empty 204 bodies are successful. Credentials are
+never forwarded across redirects and error bodies are not echoed. HTTPS is
+verified by default. Set finite `--timeout` values. API responses themselves
+can contain customer data or one-time credentials: route them to an approved
+consumer/credential system, not CI logs. No HA work is part of this interface.
+
+The interface descriptor describes native service contracts; it is not an AI
+Catalog registration, a new Catalog authority, or a credential grant.
+
+For operators with an existing Kubernetes delegation, Ceph API calls may also
+use `--context` plus an injected `--bearer-env` JWT. Service discovery and exact
+public-certificate pinning occur inside the toolbox; the JWT travels on stdin,
+not argv. Native Ceph API user/role checks still apply. The Dashboard
+initialization password is not an automation identity. Harbor automation must
+use the current scoped robot binding rather than the initialization password.

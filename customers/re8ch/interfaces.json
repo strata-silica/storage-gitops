@@ -1,0 +1,32 @@
+{
+  "apiVersion": "storage.strata-silica.com/consumer-interfaces/v1",
+  "customer": "re8ch",
+  "supplier": "strata-silica",
+  "services": {
+    "harbor": {
+      "origin": "https://registry.re8ch.com",
+      "apiBasePath": "/api/v2.0",
+      "automationIdentity": "project-scoped robot; approved binding supplied by consumer"
+    },
+    "rook": {
+      "namespace": "rook-ceph",
+      "apiGroup": "ceph.rook.io/v1",
+      "context": "explicit consumer Kubernetes context"
+    },
+    "ceph": {
+      "namespace": "rook-ceph",
+      "toolboxDeployment": "rook-ceph-tools",
+      "schemaTransport": "authenticated toolbox; CephX service discovery and exact public certificate pin",
+      "directAPIAuthentication": "native Ceph Dashboard JWT"
+    },
+    "rclone": {
+      "privateOrigin": "http://cloud-disk-internal.cloud-disk.svc.cluster.local:8081",
+      "namespace": "cloud-disk",
+      "deployment": "cloud-disk",
+      "container": "gateway",
+      "apiPath": "/internal/call",
+      "schemaPath": "/openapi.json",
+      "operatorTransport": "existing Kubernetes pods/exec authorization; producer-held credential never exported"
+    }
+  }
+}
