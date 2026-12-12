@@ -37,3 +37,26 @@ Workflow reports are private, atomically written and contain operation/job IDs, 
 RE8CH is an invited bare-metal customer. Its domain reconcile cannot select supplier storage namespaces or renamed supplier contracts. Customer infrastructure grants narrowly scoped object access at invitation; the supplier owns internal desired state and ongoing reconcile. A second customer adds an independent invitation, cluster binding and contracts; changing a label on the RE8CH contract is rejected. No second installation is claimed until it actually exists.
 
 README renders one row per customer. Ceph combines CSI and storage evidence conservatively: both must exist and the worst/oldest relevant result bounds the badge. Public receipts show the customer name, immutable revision/digest, actual deployment outcome and dated health. Dispatch, authorization and configuration alone never render a healthy deployment.
+
+## Customer operations in storagectl 1.2
+
+The [Storage API](../api/console/openapi.json) runs inside the authenticated local console. Select **Strata Storage API** in Scalar. CLI and HTTP use the same handlers. Each request uses the configured provider account or the explicitly chosen Kubernetes operator context. Use a separate console per customer. These operations never dispatch GitHub workflows or write Kubernetes objects. GitOps maintains the installed services. Keep customer data and resource requests outside installation declarations.
+
+```sh
+storagectl registry health --harbor-url "$REGISTRY"
+storagectl artifact inspect --harbor-url "$REGISTRY" --project team --repository models/demo --reference v1
+storagectl pool list --namespace rook-ceph --context "$CONTEXT"
+storagectl volume create --ceph-url "$DASHBOARD" --pool data --name cache --size 32Gi
+storagectl task list --ceph-url "$DASHBOARD"
+storagectl volume inspect --ceph-url "$DASHBOARD" --pool data --name cache
+storagectl snapshot create --ceph-url "$DASHBOARD" --pool data --name cache --snapshot before-update
+storagectl filesystem create-share --ceph-url "$DASHBOARD" --filesystem shared --name datasets
+storagectl bucket create --ceph-url "$DASHBOARD" --name training-data --owner team
+storagectl transfer plan --context "$CONTEXT" --source cephfs:datasets --destination archive:datasets-v1
+storagectl transfer backup --context "$CONTEXT" --source cephfs:datasets --destination archive:datasets-v1
+storagectl transfer restore --context "$CONTEXT" --source archive:datasets-v1 --destination cephfs:restored
+```
+
+Run each operation separately. Inspect submitted work before dependent commands. Ceph writes conservatively return submitted. Check the task and resource, including clone completion. A volume is an RBD image in an existing pool. A share is a subvolume of an existing CephFS. Neither attaches a workload. Sizes accept bytes or binary Ki, Mi, Gi, Ti. Volume pages contain up to 100 entries, starting at --offset 0. Use the existing scoped Dashboard bearer and Harbor robot environment bindings. Rook inventory requires read access. Transfers require exec access to the installation's Rclone container and preconfigured remotes.
+
+Use distinct non-overlapping remote directories, including across aliases. Plan runs copy in dry-run mode. Backup, copy and restore use the same immutable copy followed by a one-way download check. Existing unrelated destination files remain. A failed command can leave partial output. Inspect both sides before retrying. Use a fresh versioned directory for each backup. Quiesce writers or use consistent snapshots for live data. Empty directories, permissions, retention, application cutover and database consistency are outside this file-content check.

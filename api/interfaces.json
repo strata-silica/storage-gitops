@@ -58,7 +58,7 @@
       "rawRC": "private operator interface only; rc/list discovery, not the customer file API"
     }
   },
-  "cliVersion": "1.1.0",
+  "cliVersion": "1.2.0",
   "standard": "api/standard.json",
   "interactiveReference": "https://strata-silica.github.io/storage-gitops/api-reference/"
 }

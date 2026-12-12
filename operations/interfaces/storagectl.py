@@ -192,6 +192,11 @@ def ceph_schema(value):
 
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import resources
+    groups = sorted({op.split()[0] for op in resources.OPS})
+    if arguments and arguments[0] in groups:
+        return resources.main(arguments)
     if arguments[:1] == ['console']:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import console
@@ -201,8 +206,10 @@ def main(argv=None):
         import workflow_cli
         return workflow_cli.main(arguments[1:])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', action='version', version='storagectl 1.1.0')
+    parser.add_argument('--version', action='version', version='storagectl 1.2.0')
     commands = parser.add_subparsers(dest='service', required=True)
+    for group in groups:
+        commands.add_parser(group, help='Customer storage operations')
     commands.add_parser('console', help='Loopback Scalar console with this operator authority')
     commands.add_parser('workflow', help='Run/resume a bounded native file workflow')
     for service in ('harbor', 'ceph', 'rclone'):

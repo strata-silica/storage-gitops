@@ -20,6 +20,7 @@ from urllib.request import Request, HTTPSHandler, build_opener
 
 import storagectl
 import workflow
+import resources
 
 ROOT=Path(__file__).resolve().parents[2]
 LIMIT=32*1024*1024
@@ -123,7 +124,7 @@ class Bridge:
                 raise ValueError('configured remote and relative path required')
             paths.append(target)
         flags=[];options=request.get('options',{})
-        if set(options)-{'transfers','checkers','retries','bwlimit','include','exclude','dryRun','download','resync','workdirId'}:
+        if set(options)-{'transfers','checkers','retries','bwlimit','include','exclude','dryRun','download','resync','workdirId','immutable','oneWay'}:
             raise ValueError('unsupported orchestration option')
         for key,maximum in [('transfers',32),('checkers',64),('retries',10)]:
             if key in options:
@@ -139,7 +140,7 @@ class Bridge:
             for pattern in patterns:
                 if not isinstance(pattern,str) or len(pattern)>256 or any(ord(c)<32 for c in pattern):raise ValueError('invalid filter')
                 flags.append('--'+key+'='+pattern)
-        for key,flag in [('dryRun','--dry-run'),('download','--download'),('resync','--resync')]:
+        for key,flag in [('dryRun','--dry-run'),('download','--download'),('resync','--resync'),('immutable','--immutable'),('oneWay','--one-way')]:
             if options.get(key) is True:flags.append(flag)
         if command=='bisync':
             workdir=options.get('workdirId','')
@@ -252,6 +253,9 @@ def handler(bridge,session,reports,launch=None):
                     if len(parts)!=4 or parts[2] not in ('harbor','rook','ceph','rclone'):raise ValueError('known native provider required')
                     status,headers,raw=bridge.native(parts[2],'/'+parts[3],self.command,data,dict(self.headers))
                     return self.reply(status,raw,headers)
+                if path in resources.ROUTES:
+                    query=parse_qs(urlsplit(self.path).query,keep_blank_values=True)
+                    return self.reply(*resources.http(bridge,path,self.command,query,data))
                 if path=='/v1/capabilities' and self.command=='GET':
                     a=bridge.args
                     return self.reply(200,{'harbor':bool(a.harbor_url),'rook':bool(a.context),'ceph':bool(a.ceph_url or a.context),
@@ -304,11 +308,15 @@ def handler(bridge,session,reports,launch=None):
     return Handler
 
 
-def main(argv=None):
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=0);p.add_argument('--context')
+def provider_options(p):
+    p.add_argument('--context')
     p.add_argument('--harbor-url');p.add_argument('--harbor-user-env',default='HARBOR_ROBOT_USER');p.add_argument('--harbor-password-env',default='HARBOR_ROBOT_PASSWORD')
     p.add_argument('--ceph-url');p.add_argument('--ceph-token-env',default='CEPH_API_TOKEN');p.add_argument('--rclone-url');p.add_argument('--rclone-token-env',default='CLOUD_DISK_INTERNAL_TOKEN')
     p.add_argument('--github-token-env',default='GH_TOKEN');p.add_argument('--ca-file');p.add_argument('--allow-http',action='store_true')
+
+def main(argv=None):
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=0)
+    provider_options(p)
     p.add_argument('--state-dir',type=Path,default=Path.home()/'.local/state/strata-storage/workflows');p.add_argument('--scalar-bundle',type=Path)
     a=p.parse_args(argv)
     if a.scalar_bundle:
