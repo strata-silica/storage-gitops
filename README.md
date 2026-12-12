@@ -28,19 +28,26 @@ also cutover-approved for the three locked Ceph releases. Cluster mutation
 remains gated by protected Environments, exact GitHub OIDC claims and contract
 allowlists.
 
-## Customer installations
+## Invited customer deployments
 
-| Customer | Native installation receipt | Live usage | Scoped legacy Ceph delivery |
-| --- | --- | --- | --- |
-| RE8CH | [![RE8CH receipt](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-native.svg)](https://strata-silica.github.io/storage-gitops/#customers) | [![RE8CH usage](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-usage.svg)](customers/USAGE.md) | [![RE8CH legacy](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-delivery.svg)](https://github.com/strata-silica/storage-gitops/actions/workflows/ceph-static-release.yml) |
-| Lumora Lab | [![Lumora receipt](https://strata-silica.github.io/storage-gitops/customer-status/lumora-lab-native.svg)](https://strata-silica.github.io/storage-gitops/#customers) | [![Lumora usage](https://strata-silica.github.io/storage-gitops/customer-status/lumora-lab-usage.svg)](customers/USAGE.md) | Qualification lab; no production replay claim |
+Strata-silica is the supplier; RE8CH supplies bare-metal cluster resources and
+invites the storage product. This is not a platform tenant or a shared product.
+[Supplier boundary](contracts/supplier.json) · [Customer installation register](customers/deployments.json).
 
-Customers and product scopes are declared in [customers/customers.json](customers/customers.json).
-Native apply, functional qualification, usage freshness and existing Actions
-replay are separate. Reporting is opt-in; off, missing and stale reports never
-become installation success. See the [usage contract](customers/USAGE.md) and
-[component qualification runbook](docs/component-qualification.md). Third-party
-contracts link upstream; our tests cover product-owned behavior and integration.
+| Customer | Service | Actual supplier deployment and dated health |
+| --- | --- | --- |
+| RE8CH | Rook operator | [![RE8CH Rook](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rook-ceph-deployment.svg)](customers/deployments.json) |
+| RE8CH | Ceph CSI | [![RE8CH CSI](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-ceph-csi-drivers-deployment.svg)](customers/deployments.json) |
+| RE8CH | Ceph storage | [![RE8CH Ceph](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rook-ceph-cluster-deployment.svg)](customers/deployments.json) |
+| RE8CH | Harbor | [![RE8CH Harbor](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-harbor-deployment.svg)](customers/deployments.json) |
+| RE8CH | Rclone storage | [![RE8CH Rclone](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rclone-storage-deployment.svg)](customers/deployments.json) |
+
+Only a real supplier `applied` receipt with durable accepted digest can populate
+this register. Invitations, dry-runs and source CI never become deployments.
+Health is an independent dated snapshot, not continuous monitoring or consumer
+acceptance. Existing legacy installations stay pending until their supplier
+handoff is proven. The [opt-in usage protocol](customers/USAGE.md) and
+[component qualification lab](docs/component-qualification.md) are separate.
 
 ## Intended scope
 
@@ -49,6 +56,10 @@ contracts link upstream; our tests cover product-owned behavior and integration.
 - bucket and object-storage provisioning controllers
 - data-storage domain release contracts and reconciliation
 - storage-specific Runtime Anatomy probes and profiles
+
+Identity, billing, networking, agents, application databases and database admin
+UIs belong to their respective products. Historical data-storage compatibility
+releases do not broaden this supplier boundary.
 
 Cross-domain catalog metadata and the generic Runtime Anatomy framework remain
 in `re8ch/service-backend`.

@@ -1,8 +1,8 @@
 {
   "contracts": {
-    "rook-ceph": "sha256:83f38c4b2405a334fbb9e1a802905170e207049c52ccc81c92620b69c0cf465c",
-    "ceph-csi-drivers": "sha256:fd96d98c84260a4d0035d455db9e470935e3d9737bed826cdaeaa5fa1a15007a",
-    "rook-ceph-cluster": "sha256:fa5cf1fea56b1b3149e78bcd658f163fa4a8fc6329fa11ecc60814474d44e9d0"
+    "rook-ceph": "sha256:98b2d0e5bee4d0b81334802e6649f59397b61026a63abf079e9d03fd735b356d",
+    "ceph-csi-drivers": "sha256:28de2f393df80b51195c2e2ed7d25f1f3ae538b282c44dc5abc7b6e8b095ee21",
+    "rook-ceph-cluster": "sha256:d618818d445d2a619789406553dab2e89972015cdfe9739ed9f9a11e70bed958"
   },
   "execution": {
     "repository": "strata-silica/storage-gitops",

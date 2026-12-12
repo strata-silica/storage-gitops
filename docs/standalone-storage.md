@@ -10,6 +10,14 @@ The portable entrypoint is opt-in. It does not adopt an existing RE8CH release o
 transfer its writer authority. Product and integration must never write the same
 objects concurrently.
 
+## Supplier artifact custody
+
+GitOps installer packages, locked Charts and signed release bundles are published
+to `ghcr.io/strata-silica`. Building, signing and publishing never requires a
+customer cluster, registry, tenant or service-backend. Customer Harbor is a
+storage service delivered by this product and must not be its bootstrap or
+recovery dependency. Customer delivery still uses its explicit cluster binding.
+
 ## Independent product package
 
 RE8CH is one customer integration. Product installation does not require a
