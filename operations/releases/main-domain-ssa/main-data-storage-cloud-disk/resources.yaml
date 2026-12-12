@@ -120,7 +120,7 @@ spec:
           value: http://$(NODE_IP):17891
         - name: NO_PROXY
           value: 127.0.0.1,localhost,.svc,.cluster.local,10.0.0.0/8,100.64.0.0/10
-        image: ghcr.io/re8ch/cloud-disk-gateway@sha256:18c305d040f6591b76ae36866b77e1024d4f14ae5b9ae61d6db9f3d7014e47e3
+        image: ghcr.io/strata-silica/cloud-disk-gateway@sha256:f373efddcb70cba7e03b5ff9aaf935f83fa6b81edaf14b473f48b6b5ddeaca23
         livenessProbe:
           httpGet:
             path: /health

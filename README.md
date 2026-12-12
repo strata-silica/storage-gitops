@@ -84,3 +84,10 @@ Runtime health does not fail SSA, lock the release or trigger rollback. Signatur
 authorization, field ownership and API write failures remain execution failures.
 Legacy `healthyDigest` is only a fallback for older accepted records; new replay
 authorization uses the explicitly accepted digest without inventing health proof.
+
+The file-management gateway and MCP service are built by `strata-silica/cloud-disk-gateway` and delivered by this repository from immutable GHCR images. RE8CH is the invited infrastructure customer. Customer accounts and data volumes remain in the customer installation.
+
+| Service | Actual customer deployment |
+|---|---|
+| File management | ![RE8CH cloud-disk](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-deployment.svg) |
+| File MCP | ![RE8CH cloud-disk-mcp](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-mcp-deployment.svg) |

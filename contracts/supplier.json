@@ -16,7 +16,9 @@
     "rook-ceph",
     "ceph-csi",
     "harbor",
-    "rclone-storage"
+    "rclone-storage",
+    "cloud-disk",
+    "cloud-disk-mcp"
   ],
   "excludedServices": [
     "identity",

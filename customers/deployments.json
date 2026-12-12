@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "supplier": "strata-silica",
+  "repository": "strata-silica/storage-gitops",
+  "customers": [
+    {
+      "id": "re8ch",
+      "name": "RE8CH",
+      "relationship": "invited-customer",
+      "infrastructureClass": "metal-machine-cluster",
+      "invitation": "https://github.com/strata-silica/storage-gitops/issues/86",
+      "services": {
+        "rook-ceph": {
+          "service": "rook-ceph",
+          "sourceRevision": "ddb7e6db7e02fd58b2f029ea4a18131d9a1800c9",
+          "run": "https://github.com/strata-silica/storage-gitops/actions/runs/48916444098",
+          "artifactDigest": "sha256:70e5af75bb6f9af7719d5646ece6396104d8084af5e0fb7f002e335dba633b9b",
+          "execution": "applied",
+          "date": "2026-12-12",
+          "health": {
+            "status": "healthy",
+            "date": "2026-12-12"
+          },
+          "functionalAcceptance": "not-inferred"
+        },
+        "ceph-csi-drivers": null,
+        "rook-ceph-cluster": {
+          "service": "rook-ceph-cluster",
+          "sourceRevision": "d5368f4abcdd2549e2cd0467a55ec354f50eed08",
+          "run": "https://github.com/strata-silica/storage-gitops/actions/runs/48918162666",
+          "artifactDigest": "sha256:860e218ac4bdc3932fd3b0113b6564da8a54d6fd7fcbee929eed518f71fc8164",
+          "execution": "applied",
+          "date": "2026-12-12",
+          "health": {
+            "status": "unknown",
+            "date": "2026-12-12"
+          },
+          "functionalAcceptance": "not-inferred"
+        },
+        "harbor": null,
+        "rclone-storage": null,
+        "cloud-disk": null,
+        "cloud-disk-mcp": null
+      }
+    }
+  ]
+}
