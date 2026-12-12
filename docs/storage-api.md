@@ -106,3 +106,44 @@ JSON
 ```
 
 Use --device ram for CPU memory. Size and offset are in bytes. Per session the limit is 128 buffers totalling 64 MiB, with 1 MiB per read or write. Operations accept only session-local names. Other processes, arbitrary addresses and shared device handles are outside the interface.
+
+### Running application grants
+
+Use the [app contract](../api/app/openapi.json) on the operator host.
+Start `storagectl app serve` with an explicit context, namespace, Pod,
+container, driver, private new admin file and one --allow per operation.
+The loopback listener pins one container lifetime. The operator needs Pod
+read access and either pods/proxy for ComfyUI on 8188 or pods/exec for
+Redis with redis-cli already configured. Keep these permissions and the
+admin file outside the agent account.
+
+Use `storagectl app grant` with --admin-file, a fresh --access-file,
+one --scope per delegated action and --ttl in seconds. Only the latest
+grant is active. Deliver only its private file to the agent on the same
+host. Use `storagectl app inspect` or `storagectl app hot-check` with
+--access-file. Revoke with `storagectl app revoke --admin-file PATH`.
+The operator session lasts at most one hour. Expiration and revocation
+deny subsequent requests. Allow in-flight work to finish cleanup.
+Remove expired files. The public reference cannot call this local broker
+from a browser.
+
+Redis checks create a unique expiring key, verify contents and allocation
+growth, then conditionally delete it. Purge requests allocator cleanup
+and may leave RSS unchanged. ComfyUI checks require hot-check and reclaim,
+an idle cold GPU and an exclusive workload window. Queue checks cannot
+prevent concurrent submissions. Reclaim unloads models and clears caches
+for the whole application. The fixed image jobs measure PyTorch reserved
+bytes and delete their own history. Inspect the application after a timeout.
+
+### HOT CHECK history
+
+Run `storagectl history` on the executing host, optionally with --service
+or --id. The broker stores application checks on the operator host.
+Records live under `$XDG_STATE_HOME/strata-storage/hotcheck` (default
+`~/.local/state/strata-storage/hotcheck`). Protect this directory and its
+local HMAC key. Successful checks require verified cleanup and a valid
+local receipt. This proves integrity only within that operator's trust
+boundary. Failures and interruptions remain visible. Retain records until
+the operator archives or removes them. Following the
+[biziops HOT CHECK model](https://github.com/biziops/hotcheck), every
+state-changing test runs again even when matching evidence exists.

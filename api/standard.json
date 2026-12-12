@@ -54,6 +54,13 @@
       "sha256": "08e82606b1635bd0b2c743076d8592c806f3cf277e943ad7b5465059afefdc71",
       "paths": 35,
       "operations": 35
+    },
+    {
+      "id": "app",
+      "path": "api/app/openapi.json",
+      "sha256": "83a5496dfae0a4d83174973225a0322458f473769006f72da72a92acdf6e80d2",
+      "paths": 6,
+      "operations": 7
     }
   ]
 }

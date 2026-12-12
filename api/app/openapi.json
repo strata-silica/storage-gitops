@@ -1,0 +1,936 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Strata Silica · Running applications",
+    "version": "1.0.0",
+    "description": "Local authenticated bridge for a single running Pod. Use storagectl app serve. Agent grants have narrower authority than the operator. No arbitrary addresses or customer prompts. Browser origins are rejected. Use the CLI or local HTTP client."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8765",
+      "description": "Example only. Read the live port from storagectl app serve."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "operator": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Private operator authority"
+      },
+      "delegate": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Expiring single-app grant"
+      }
+    },
+    "schemas": {
+      "Observation": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "release": {
+            "type": "object",
+            "properties": {
+              "before": {
+                "type": "object",
+                "properties": {
+                  "used_memory": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "used_memory_rss": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "maxmemory": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "vram_total": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "vram_free": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "torch_vram_total": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "torch_vram_free": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                }
+              },
+              "after": {
+                "type": "object",
+                "properties": {
+                  "used_memory": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "used_memory_rss": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "maxmemory": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "vram_total": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "vram_free": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "torch_vram_total": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "torch_vram_free": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                }
+              },
+              "observedDecrease": {
+                "type": "boolean"
+              }
+            }
+          },
+          "app": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "driver": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "before": {
+            "type": "object",
+            "properties": {
+              "used_memory": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "used_memory_rss": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "maxmemory": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "vram_total": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "vram_free": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "torch_vram_total": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "torch_vram_free": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "type": {
+                "type": "string"
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "used_memory": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "used_memory_rss": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "maxmemory": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "vram_total": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "vram_free": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "torch_vram_total": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "torch_vram_free": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "type": {
+                "type": "string"
+              }
+            }
+          },
+          "observedDecrease": {
+            "type": "boolean"
+          },
+          "acknowledged": {
+            "type": "boolean"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "cleanup": {
+            "type": "string"
+          },
+          "keyBytes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "torchReservedBytes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "used_memory": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "used_memory_rss": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxmemory": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vram_total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vram_free": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "torch_vram_total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "torch_vram_free": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/v1/app/grant": {
+      "post": {
+        "operationId": "postAppGrant",
+        "summary": "Issue or replace the sole expiring delegate",
+        "security": [
+          {
+            "operator": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synchronous result. Check observedDecrease for actual reclamation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "format": "password"
+                    },
+                    "scopes": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "minItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "inspect",
+                          "hot-check",
+                          "reclaim",
+                          "unload",
+                          "purge"
+                        ]
+                      }
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "driver": {
+                      "type": "string"
+                    },
+                    "app": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied, expired or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pod changed, busy or unsuitable state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Native operation or verification failed. Inspect before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Completion not confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scopes": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "inspect",
+                        "hot-check",
+                        "reclaim",
+                        "unload",
+                        "purge"
+                      ]
+                    }
+                  },
+                  "ttl": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600
+                  }
+                },
+                "required": [
+                  "ttl",
+                  "scopes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAppGrant",
+        "summary": "Revoke the current delegate",
+        "security": [
+          {
+            "operator": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synchronous result. Check observedDecrease for actual reclamation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revoked": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied, expired or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pod changed, busy or unsuitable state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Native operation or verification failed. Inspect before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Completion not confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app/inspect": {
+      "get": {
+        "operationId": "getAppInspect",
+        "summary": "Read current process RAM or accelerator allocator statistics",
+        "security": [
+          {
+            "operator": []
+          },
+          {
+            "delegate": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synchronous result. Check observedDecrease for actual reclamation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied, expired or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pod changed, busy or unsuitable state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Native operation or verification failed. Inspect before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Completion not confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app/purge": {
+      "post": {
+        "operationId": "postAppPurge",
+        "summary": "Redis · ask allocator to return unused pages, without deleting keys",
+        "security": [
+          {
+            "operator": []
+          },
+          {
+            "delegate": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synchronous result. Check observedDecrease for actual reclamation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied, expired or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pod changed, busy or unsuitable state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Native operation or verification failed. Inspect before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Completion not confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app/unload": {
+      "post": {
+        "operationId": "postAppUnload",
+        "summary": "ComfyUI · unload all resident models when idle",
+        "security": [
+          {
+            "operator": []
+          },
+          {
+            "delegate": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synchronous result. Check observedDecrease for actual reclamation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied, expired or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pod changed, busy or unsuitable state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Native operation or verification failed. Inspect before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Completion not confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app/reclaim": {
+      "post": {
+        "operationId": "postAppReclaim",
+        "summary": "ComfyUI · unload models and reset execution caches when idle",
+        "security": [
+          {
+            "operator": []
+          },
+          {
+            "delegate": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synchronous result. Check observedDecrease for actual reclamation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied, expired or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pod changed, busy or unsuitable state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Native operation or verification failed. Inspect before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Completion not confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/app/hot-check": {
+      "post": {
+        "operationId": "postAppHotCheck",
+        "summary": "Redis managed key cycle or ComfyUI two-size GPU job cycle with reclamation",
+        "security": [
+          {
+            "operator": []
+          },
+          {
+            "delegate": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synchronous result. Check observedDecrease for actual reclamation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied, expired or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pod changed, busy or unsuitable state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Native operation or verification failed. Inspect before retrying.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Completion not confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -37,5 +37,8 @@
   "docs/storage-api.md",
   "operations/interfaces/buffers.py",
   "operations/interfaces/hotcheck.py",
-  "operations/interfaces/resources.py"
+  "operations/interfaces/resources.py",
+  "api/app/openapi.json",
+  "operations/interfaces/check_history.py",
+  "operations/interfaces/app_runtime.py"
 ]

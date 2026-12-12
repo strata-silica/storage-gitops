@@ -448,6 +448,9 @@ def main(argv):
         or a.project_id < 1
     ):
         p.error("supply --harbor-url https://... and --project-id")
+    from check_history import Run
+
+    run = Run(a.service, vars(a))
     name = "strata-hot-" + uuid.uuid4().hex
     try:
         if a.service in ("ram", "vram"):
@@ -474,5 +477,6 @@ def main(argv):
         service=a.service,
         finishedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),
     )
+    run.finish(result)
     print(json.dumps(result))
     return int(not result["passed"])
