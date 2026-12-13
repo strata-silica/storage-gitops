@@ -31,7 +31,14 @@ def publish(pair):
     step = "copy"
     try:
         tag = ORIGIN + ":sha256-" + digest.split(":")[1]
-        run("crane", "copy", source, tag)
+        # A separately authorized publisher can stage a private source by digest.
+        # Never accept a tag alone or skip verification of staged content.
+        try:
+            present = run("crane", "digest", tag) == digest
+        except subprocess.CalledProcessError:
+            present = False
+        if not present:
+            run("crane", "copy", source, tag)
         step = "integrity"
         if run("crane", "digest", tag) != digest:
             raise ValueError()
