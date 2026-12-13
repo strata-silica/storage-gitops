@@ -44,6 +44,16 @@ def destination(mirror=""):
 
 def classify(error):
     msg = error.lower()
+    if any(
+        x in msg
+        for x in (
+            "invalid value",
+            "invalid duration",
+            "flag provided but not defined",
+            "unknown flag",
+        )
+    ):
+        return "runtime"
     for code, tokens in [
         ("dns", ["no such host", "name resolution", "lookup "]),
         ("tls", ["certificate", "x509", "tls handshake"]),
