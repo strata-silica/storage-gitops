@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Only the disposable GitHub hosted runner may create this runtime.
 set -euo pipefail
-[[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_REF" == refs/heads/main ]]
+[[ "$RUNNER_ENVIRONMENT" == github-hosted && ( "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/tags/v* ) ]]
 export PYTHONPATH="$PWD/operations/interfaces"
 d=$(mktemp -d "$RUNNER_TEMP/cold.XXXXXX")
+export DOCKER_CONFIG="$d/docker"
+mkdir "$DOCKER_CONFIG"
 sock="$d/cri.sock"
 daemon=
 cleanup() {
@@ -38,11 +40,7 @@ root = "$d/root"
 state = "$d/state"
 [grpc]
   address = "$sock"
-[plugins."io.containerd.grpc.v1.cri".registry.configs."ghcr.io".auth]
-  username = "$GITHUB_ACTOR"
-  password = "$GH_TOKEN"
 CFG
-unset GH_TOKEN
 sudo bash -c 'echo $$ > "$1/pid"; exec containerd --config "$1/containerd.toml"' _ "$d" >"$d/log" 2>&1 &
 for _ in {1..30}; do [[ -S "$sock" ]] && break; sleep 1; done
 daemon=$(cat "$d/pid")

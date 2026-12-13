@@ -68,10 +68,14 @@ jobs:
         run: |
           set -euo pipefail
           reference="oci://ghcr.io/strata-silica/storage-gitops-installer"
-          flux push artifact "${reference}:sha-${GITHUB_SHA}" --path dist --reproducible \
+          flux push artifact "${reference}:sha-${GITHUB_SHA}" --path dist --ignore-paths '.git/' --reproducible \
             --source "https://github.com/${GITHUB_REPOSITORY}" --revision "main@sha1:${GITHUB_SHA}" \
             --output json > "$RUNNER_TEMP/installer-oci.json"
           digest="$(jq -er .digest "$RUNNER_TEMP/installer-oci.json")"
+          flux pull artifact "${reference}@${digest}" --output "$RUNNER_TEMP/verified-installer"
+          for file in strata-storage.tar.gz strata-storage.json scalar.js; do
+            cmp "dist/$file" "$RUNNER_TEMP/verified-installer/$file"
+          done
           immutable="${reference#oci://}@${digest}"
           cosign sign --yes "$immutable"
           cosign verify --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/validate.yml@refs/heads/main" \

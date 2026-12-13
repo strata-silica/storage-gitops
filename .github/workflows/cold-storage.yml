@@ -1,20 +1,43 @@
 name: Isolated storage cold recovery
 on:
   workflow_dispatch:
-permissions: {contents: read, packages: read, attestations: read}
+  schedule:
+    - cron: '27 3 * * *'
+  workflow_call:
+    inputs:
+      version: {type: string, required: true}
+permissions: {contents: read, attestations: read}
 jobs:
-  bootstrap:
-    if: github.ref == 'refs/heads/main'
+  downloads:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
+      - uses: fluxcd/flux2/action@dede56a8fdcd1e0edca28630a979a51415bb56f8
+      - name: Download and install as a new customer
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          go install github.com/google/go-containerregistry/cmd/crane@v0.20.6
+          gopath=$(go env GOPATH)
+          export PATH="$gopath/bin:$PATH"
+          args=()
+          if [[ -n "$VERSION" ]]; then
+            args+=(--revision "$GITHUB_SHA")
+          else
+            VERSION=$(curl -qfsSL "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" | jq -er .tag_name)
+          fi
+          python3 operations/images/public_client.py --version "$VERSION" "${args[@]}"
+  bootstrap:
+    needs: downloads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
       - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
       - name: Verify signed runtime inputs
         env:
@@ -22,7 +45,6 @@ jobs:
         run: bash operations/images/verify.sh
       - name: Exercise fresh CRI during registry outage
         env:
-          GH_TOKEN: ${{ github.token }}
           PHASE: bootstrap
         run: bash operations/images/cold.sh
       - if: always()
@@ -41,17 +63,11 @@ jobs:
           if-no-files-found: error
   recovery:
     needs: bootstrap
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
       - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
       - name: Verify signed runtime inputs
         env:
@@ -61,7 +77,6 @@ jobs:
         with: {name: recovery-payload}
       - name: Exercise fresh CRI during registry outage
         env:
-          GH_TOKEN: ${{ github.token }}
           PHASE: recovery
         run: bash operations/images/cold.sh
       - if: always()

@@ -1,5 +1,7 @@
 # Strata Silica · Storage GitOps
 
+[直接下载安装包](https://github.com/strata-silica/storage-gitops/releases/latest) · [安装和恢复验证](docs/runtime-images.md)
+
 [English](README.md) · **简体中文**
 
 独立部署的 Kubernetes 存储服务。Rook 与 Ceph 管理集群存储，Harbor 托管镜像，Rclone 连接外部存储。

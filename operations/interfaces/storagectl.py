@@ -221,7 +221,7 @@ def main(argv=None):
         import workflow_cli
         return workflow_cli.main(arguments[1:])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', action='version', version='storagectl 1.3.0')
+    parser.add_argument('--version', action='version', version='storagectl 1.3.1')
     commands = parser.add_subparsers(dest='service', required=True)
     commands.add_parser("images",help="Resolve reviewed images and verify local CRI pulls")
     commands.add_parser("history",help="Inspect local HOT CHECK evidence")
