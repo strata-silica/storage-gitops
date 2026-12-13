@@ -1,0 +1,36 @@
+name: Storage runtime images
+on:
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: storage-runtime-images, cancel-in-progress: false}
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions: {contents: read, packages: write, attestations: write, id-token: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: go install github.com/google/go-containerregistry/cmd/crane@v0.20.6 && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
+        with: {cosign-release: 'v3.10.0'}
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: python operations/images/publish.py
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: operations/images/lock.json
+      - name: Verify inventory provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation verify operations/images/lock.json -R "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/runtime-images.yml" --source-ref refs/heads/main --source-digest "$GITHUB_SHA"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: runtime-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: publication.json
+          if-no-files-found: error
