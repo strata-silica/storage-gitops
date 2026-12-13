@@ -32,12 +32,11 @@ class Images(unittest.TestCase):
             "data": {"plugin": "quay.io/cephcsi/cephcsi:v3.17.0"},
         }
         gate.rewrite(obj, "cache.example.org")
-        for value in (obj["spec"]["initContainers"][0]["image"], obj["data"]["plugin"]):
-            self.assertTrue(
-                value.startswith(
-                    "cache.example.org/"
-                )
-            )
+        for name, value in [
+            ("docker.io/library/busybox:1.36", obj["spec"]["initContainers"][0]["image"]),
+            ("quay.io/cephcsi/cephcsi:v3.17.0", obj["data"]["plugin"]),
+        ]:
+            self.assertEqual(value, "cache.example.org/" + gate.resolve(name))
 
     def test_fail_closed(self):
         with patch.object(
