@@ -152,6 +152,7 @@ def check(root, tag, previous, expected):
         raise ValueError("incomplete runtime inventory")
     installer = REGISTRY + "-installer:sha-" + revision
     target = candidate.parent / "oci"
+    target.mkdir()
     subprocess.run(
         ["flux", "pull", "artifact", "oci://" + installer, "--output", target],
         check=True, timeout=180,
