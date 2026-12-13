@@ -24,3 +24,5 @@ Install on release or customer request. Scheduled checks only observe. Deploymen
 <!-- customer-deployments:end -->
 
 [storagectl](docs/storage-api.md) · [Install](docs/standalone-storage.md) · [Release policy](docs/version-delivery.md) · [Status](https://github.com/strata-silica/storage-gitops/actions/workflows/customer-status.yml)
+
+[长期产品建设与外部接入验收指标](docs/hybrid-acceptance.zh.md)
