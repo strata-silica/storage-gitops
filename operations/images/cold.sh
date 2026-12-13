@@ -66,6 +66,7 @@ print(json.dumps(report))
 if set(results)!={"passed"}:sys.exit(1)
 PY
 SOCKET="$sock" python "$d/pull.py"
+python operations/images/check_adapter.py "$d"
 runtime_ctr run -d --net-host --mount "type=bind,src=$d/config.yml,dst=/etc/registry/config.yml,options=rbind:ro" "$registry" registry-test /usr/bin/registry_DO_NOT_USE_GC serve /etc/registry/config.yml
 curl -fsS --retry 12 --retry-connrefused http://127.0.0.1:5000/v2/
 docker tag "$registry" 127.0.0.1:5000/check/registry:test
@@ -105,6 +106,6 @@ PY
 check
 test "$(runtime_ctr tasks ls | awk '$1=="current"{print $2}')" = "$old"
 runtime_ctr tasks kill current
-jq '.registryRoundtrip=true | .fileRoundtrip=true | .rejectedCandidate="not_found" | .servingPidUnchanged=true' cold.json > checked.json
+jq '.adapterVerified=true | .registryRoundtrip=true | .fileRoundtrip=true | .rejectedCandidate="not_found" | .servingPidUnchanged=true' cold.json > checked.json
 mv checked.json cold.json
 echo 'Readback, failed candidate rejection and unchanged serving PID verified'
