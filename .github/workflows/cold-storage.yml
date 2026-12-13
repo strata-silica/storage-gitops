@@ -1,0 +1,72 @@
+name: Isolated storage cold recovery
+on:
+  workflow_dispatch:
+permissions: {contents: read, packages: read, attestations: read}
+jobs:
+  bootstrap:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
+      - name: Verify signed runtime inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash operations/images/verify.sh
+      - name: Exercise fresh CRI during registry outage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: bootstrap
+        run: bash operations/images/cold.sh
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: cold-bootstrap-${{ github.run_attempt }}
+          path: cold.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: recovery-payload
+          path: |
+            saved
+            saved.sha256
+          retention-days: 1
+          if-no-files-found: error
+  recovery:
+    needs: bootstrap
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
+      - name: Verify signed runtime inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash operations/images/verify.sh
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: recovery-payload}
+      - name: Exercise fresh CRI during registry outage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: recovery
+        run: bash operations/images/cold.sh
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: cold-recovery-${{ github.run_attempt }}
+          path: cold.json
+          if-no-files-found: warn
