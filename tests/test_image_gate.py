@@ -12,22 +12,30 @@ import image_gate as gate
 class Images(unittest.TestCase):
     def test_inventory(self):
         for name, digest in gate.inventory().items():
-            self.assertEqual(gate.resolve(name), gate.ORIGIN + "@" + digest)
+            self.assertEqual(gate.resolve(name), name.split(":")[0] + "@" + digest)
         with self.assertRaises(ValueError):
             gate.resolve("unapproved.example/image:latest")
         with self.assertRaises(ValueError):
             gate.destination("https://user@invalid")
 
+    def test_publisher_groups(self):
+        for name, digest in gate.inventory().items():
+            self.assertEqual(gate.resolve(gate.resolve(name)), gate.resolve(name))
+            self.assertNotRegex(name, r"aws-cli|cloudbeaver|cloud-disk|proxyrunner|oauth2-proxy|library/python")
+            self.assertEqual(gate.resolve(name, "cache.example.org"), "cache.example.org/" + gate.resolve(name))
+        self.assertEqual(gate.category("ghcr.io/veloxpack/csi-driver-rclone:v0.5.0"), "extensions")
+        self.assertEqual(gate.category("quay.io/ceph/ceph:v20.2.2"), "core")
+
     def test_dynamic(self):
         obj = {
-            "spec": {"initContainers": [{"image": "amazon/aws-cli:2.17.60"}]},
+            "spec": {"initContainers": [{"image": "docker.io/library/busybox:1.36"}]},
             "data": {"plugin": "quay.io/cephcsi/cephcsi:v3.17.0"},
         }
         gate.rewrite(obj, "cache.example.org")
         for value in (obj["spec"]["initContainers"][0]["image"], obj["data"]["plugin"]):
             self.assertTrue(
                 value.startswith(
-                    "cache.example.org/strata-silica/storage-gitops-runtime@sha256:"
+                    "cache.example.org/"
                 )
             )
 

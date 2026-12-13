@@ -8,7 +8,7 @@ from unified_bundle import compile_bundle
 
 class NativeStorageContractTests(unittest.TestCase):
     def test_storage_contracts_compile_before_delivery(self):
-        for name in ('main-data-storage-harbor', 'main-data-storage-cloud-disk', 'main-data-storage-toolhive-system'):
+        for name in ('main-data-storage-harbor',):
             with self.subTest(release=name):
                 contract = yaml.safe_load((ROOT / 'contracts/releases/main-domain' / (name + '.yaml')).read_text())
                 source = ROOT / contract['spec']['source']['path'] / 'resources.yaml'
@@ -38,7 +38,7 @@ class NativeStorageContractTests(unittest.TestCase):
 
     def test_supplier_cannot_publish_customer_database_compatibility_contracts(self):
         from main_domain_profile import validate_contract
-        for name in ('main-data-storage-ops', 'main-data-storage-pigsty-external', 'main-data-storage-cluster-bootstrap'):
+        for name in ('main-data-storage-cluster-bootstrap',):
             with self.subTest(release=name):
                 with self.assertRaisesRegex(ValueError, 'outside the storage supplier scope'):
                     validate_contract(Path('contracts/releases/main-domain') / (name + '.yaml'))

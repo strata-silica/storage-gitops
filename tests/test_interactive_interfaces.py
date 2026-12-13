@@ -156,7 +156,7 @@ class PublishedContracts(unittest.TestCase):
         self.assertIn('unknown',value['message'])
     def test_customer_reconcile_uses_only_reviewed_supplier_workflows(self):
         data=json.loads((ROOT/'customers/reconcile.json').read_text())
-        self.assertEqual(len(reconcile_plan.plan(data,'re8ch')['include']),6)
+        self.assertEqual(len(reconcile_plan.plan(data,'re8ch')['include']),4)
         with self.assertRaises(ValueError):reconcile_plan.plan(data,'not-invited')
         altered=copy.deepcopy(data);altered['customers'][0]['releases'][0]['inputs']['action']='force-reconcile'
         with self.assertRaises(ValueError):reconcile_plan.plan(altered)

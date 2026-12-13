@@ -95,7 +95,7 @@ class Bridge:
         if origin:return exchange(origin,path,method,data,allowed,self.args.ca_file,self.args.allow_http)
         if provider=='rclone':
             if path not in ('/internal/call','/openapi.json','/health'):raise ValueError('file API path required')
-            raw=self.kubectl('cloud-disk',['exec','-i','deployment/cloud-disk','-c','gateway','--','python3','-c',storagectl.FILE_POD_REQUEST],
+            raw=self.kubectl(os.getenv("STORAGE_RCLONE_NAMESPACE", "storage-rclone"),['exec','-i',("deployment/" + os.getenv("STORAGE_RCLONE_DEPLOYMENT", "rclone")),'-c','gateway','--','python3','-c',storagectl.FILE_POD_REQUEST],
                 json.dumps({'method':method,'path':path,'body':json.loads(data) if data else None}).encode())
             return 200,{'Content-Type':'application/json'},raw
         if provider=='ceph' and self.args.context:
@@ -115,7 +115,7 @@ class Bridge:
             raise ValueError('typed native data command required; configuration commands are not exposed')
         if command in {'move','moveto','sync','bisync'} and request.get('allowDelete') is not True:
             raise ValueError('mutating synchronization requires allowDelete=true')
-        known=self.kubectl('cloud-disk',['exec','deployment/cloud-disk','-c','rclone','--','rclone','--config','/etc/rclone/rclone.conf','listremotes']).decode().splitlines()
+        known=self.kubectl(os.getenv("STORAGE_RCLONE_NAMESPACE", "storage-rclone"),['exec',("deployment/" + os.getenv("STORAGE_RCLONE_DEPLOYMENT", "rclone")),'-c','rclone','--','rclone','--config','/etc/rclone/rclone.conf','listremotes']).decode().splitlines()
         paths=[]
         for field in ('source','destination'):
             target=request.get(field,'');remote,sep,path=target.partition(':')
@@ -148,7 +148,7 @@ class Bridge:
             flags.append('--workdir=/workspace/.strata-bisync/'+workdir)
         timeout=request.get('timeoutSeconds',3600)
         if type(timeout) is not int or not 1<=timeout<=86400:raise ValueError('invalid command deadline')
-        self.kubectl('cloud-disk',['exec','deployment/cloud-disk','-c','rclone','--','rclone','--config','/etc/rclone/rclone.conf',command,*paths,*flags,'--log-level=ERROR'],timeout=timeout)
+        self.kubectl(os.getenv("STORAGE_RCLONE_NAMESPACE", "storage-rclone"),['exec',("deployment/" + os.getenv("STORAGE_RCLONE_DEPLOYMENT", "rclone")),'-c','rclone','--','rclone','--config','/etc/rclone/rclone.conf',command,*paths,*flags,'--log-level=ERROR'],timeout=timeout)
         return {'ok':True,'command':command}
     def file(self,request):
         if request['operation']=='command':return self.command(request)

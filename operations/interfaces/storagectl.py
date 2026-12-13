@@ -221,7 +221,7 @@ def main(argv=None):
         import workflow_cli
         return workflow_cli.main(arguments[1:])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', action='version', version='storagectl 1.3.1')
+    parser.add_argument('--version', action='version', version='storagectl 1.4.0')
     commands = parser.add_subparsers(dest='service', required=True)
     commands.add_parser("images",help="Resolve reviewed images and verify local CRI pulls")
     commands.add_parser("history",help="Inspect local HOT CHECK evidence")
@@ -252,7 +252,7 @@ def main(argv=None):
     for service in ('rook', 'ceph-cli', 'rclone-cli'):
         p = commands.add_parser(service, help='Use the existing Kubernetes identity and native CLI')
         p.add_argument('--context', required=True)
-        p.add_argument('--namespace', default='cloud-disk' if service == 'rclone-cli' else 'rook-ceph')
+        p.add_argument('--namespace', default=os.getenv("STORAGE_RCLONE_NAMESPACE", "storage-rclone") if service == 'rclone-cli' else 'rook-ceph')
         p.add_argument('arguments', nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     try:
@@ -273,7 +273,7 @@ def main(argv=None):
             elif args.service == 'ceph-cli':
                 kubectl(args, ['exec', 'deployment/rook-ceph-tools', '--', 'ceph', *extra])
             else:
-                kubectl(args, ['exec', 'deployment/cloud-disk', '-c', 'rclone', '--', 'rclone', '--config', '/etc/rclone/rclone.conf', *extra])
+                kubectl(args, ['exec', ("deployment/" + os.getenv("STORAGE_RCLONE_DEPLOYMENT", "rclone")), '-c', 'rclone', '--', 'rclone', '--config', '/etc/rclone/rclone.conf', *extra])
             return 0
         if args.method == 'schema' and (args.service == 'harbor' or not (args.context or args.url)):
             filename = 'swagger.yaml' if args.service == 'harbor' else 'openapi.json'
@@ -283,14 +283,14 @@ def main(argv=None):
             path = '/docs/openapi.json' if args.service == 'ceph' else '/openapi.json'
             method = 'GET'
             if args.context:
-                args.namespace = args.namespace or ('rook-ceph' if args.service == 'ceph' else 'cloud-disk')
+                args.namespace = args.namespace or ('rook-ceph' if args.service == 'ceph' else os.getenv("STORAGE_RCLONE_NAMESPACE", "storage-rclone"))
                 if args.service == 'ceph':
                     raw = subprocess.check_output(['kubectl', '--context', args.context, '-n', args.namespace,
                         'exec', 'deployment/' + args.toolbox_deployment, '--', 'python3', '-c', CEPH_SCHEMA_EXPORT])
                     print(json.dumps(ceph_schema(json.loads(raw)), indent=2))
                 else:
                     raw = subprocess.check_output(['kubectl', '--context', args.context, '-n', args.namespace,
-                        'exec', '-i', 'deployment/cloud-disk', '-c', 'gateway', '--', 'python3', '-c', FILE_POD_REQUEST],
+                        'exec', '-i', ("deployment/" + os.getenv("STORAGE_RCLONE_DEPLOYMENT", "rclone")), '-c', 'gateway', '--', 'python3', '-c', FILE_POD_REQUEST],
                         input=json.dumps({'path': path, 'method': 'GET', 'body': None}).encode())
                     sys.stdout.buffer.write(raw)
                 return 0
@@ -321,9 +321,9 @@ def main(argv=None):
         if args.context:
             if args.service != 'rclone' or path not in ('/internal/call', '/health', '/openapi.json'):
                 raise ValueError('Harbor requires direct HTTPS; file transport accepts only documented service paths')
-            args.namespace = args.namespace or 'cloud-disk'
+            args.namespace = args.namespace or os.getenv("STORAGE_RCLONE_NAMESPACE", "storage-rclone")
             raw = subprocess.check_output(['kubectl', '--context', args.context, '-n', args.namespace,
-                'exec', '-i', 'deployment/cloud-disk', '-c', 'gateway', '--', 'python3', '-c', FILE_POD_REQUEST],
+                'exec', '-i', ("deployment/" + os.getenv("STORAGE_RCLONE_DEPLOYMENT", "rclone")), '-c', 'gateway', '--', 'python3', '-c', FILE_POD_REQUEST],
                 input=json.dumps({'path': path, 'method': method, 'body': json.loads(body) if body else None}).encode())
             sys.stdout.buffer.write(raw)
             return 0

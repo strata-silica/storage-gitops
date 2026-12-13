@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]
 COLUMNS=[('Rook','rook-ceph'),('Ceph (CSI + storage)','ceph'),('Harbor','harbor'),
-         ('Files (Rclone)','cloud-disk'),('File MCP','cloud-disk-mcp'),('Rclone CSI (optional)','rclone-storage')]
+         ('Rclone CSI (optional)','rclone-storage')]
 
 
 def table(data):

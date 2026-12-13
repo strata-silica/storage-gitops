@@ -12,7 +12,7 @@ import secrets
 import sys
 from urllib.parse import urlsplit
 
-from image_gate import LOCK, inventory, destination, probe, classify
+from image_gate import LOCK, inventory, resolve, destination, probe, classify
 
 CODES = {
     "authorization",
@@ -96,8 +96,8 @@ def serve(args):
                 return
             cli = ["k3s", "crictl"] if args.k3s else ["crictl"]
             states = {
-                d: probe(body["origin"] + "@" + d, cli)
-                for d in sorted(set(inventory().values()))
+                d: probe(resolve(name, "" if body["origin"] == destination() else args.mirror), cli)
+                for name, d in inventory().items()
             }
             data = json.dumps(dict(challenge=body, states=states)).encode()
             self.send_response(200)

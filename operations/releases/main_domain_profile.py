@@ -56,7 +56,7 @@ def validate_contract(path: Path) -> dict[str, str]:
         if spec["provenance"].get(field) != value:
             raise ValueError(f"contract provenance {field} must be {value}")
     name = contract["metadata"]["name"]
-    if name not in {"main-data-storage-cloud-disk", "main-data-storage-toolhive-system", "main-data-storage-harbor"}:
+    if name not in {"main-data-storage-harbor"}:
         raise ValueError("release is outside the storage supplier scope")
     if str(path) != f"contracts/releases/main-domain/{name}.yaml":
         raise ValueError("use the canonical contract path so release concurrency cannot be bypassed")
@@ -74,20 +74,7 @@ def validate_contract(path: Path) -> dict[str, str]:
 
 
 def replay_provenance(contract: dict) -> dict[str, str] | None:
-    if contract["metadata"]["name"] in retired_releases():
-        return None
-    spec = contract["spec"]
-    execution = profiles().get(spec.get("authorityDomain"), {}).get("execution", {})
-    replay = execution.get("replay")
-    if not replay or contract["metadata"]["name"] != "main-data-storage-toolhive-system":
-        return None
-    original = spec["provenance"]
-    expected = {"repository": execution["repository"], "workflow": execution["workflow"],
-                "environment": execution["protectedEnvironment"], "audience": execution["audience"],
-                "ref": "refs/heads/main"}
-    if any(original.get(key) != value for key, value in expected.items()):
-        return None
-    return {**expected, **{key: replay[key] for key in ("workflow", "environment", "audience")}}
+    return None
 
 
 def replay_matrix() -> list[dict]:

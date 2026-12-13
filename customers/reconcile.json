@@ -41,24 +41,6 @@
             "mode": "reconcile",
             "execute": "true"
           }
-        },
-        {
-          "id": "main-data-storage-cloud-disk",
-          "workflow": "storage-static-release.yml",
-          "inputs": {
-            "contract": "contracts/releases/main-domain/main-data-storage-cloud-disk.yaml",
-            "mode": "reconcile",
-            "execute": "true"
-          }
-        },
-        {
-          "id": "main-data-storage-toolhive-system",
-          "workflow": "storage-static-release.yml",
-          "inputs": {
-            "contract": "contracts/releases/main-domain/main-data-storage-toolhive-system.yaml",
-            "mode": "reconcile",
-            "execute": "true"
-          }
         }
       ],
       "clusterRef": "re8ch"

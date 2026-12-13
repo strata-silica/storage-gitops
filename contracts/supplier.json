@@ -16,9 +16,7 @@
     "rook-ceph",
     "ceph-csi",
     "harbor",
-    "rclone-storage",
-    "cloud-disk",
-    "cloud-disk-mcp"
+    "rclone-storage"
   ],
   "excludedServices": [
     "identity",
@@ -72,11 +70,6 @@
     {
       "repository": "strata-silica/storage-gitops",
       "role": "storage-delivery-and-installation"
-    },
-    {
-      "repository": "strata-silica/cloud-disk-gateway",
-      "role": "file-management-web-and-mcp",
-      "visibility": "private"
     }
   ],
   "customerReconcile": {
