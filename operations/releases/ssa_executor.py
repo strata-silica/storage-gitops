@@ -327,6 +327,17 @@ class Executor:
         if operation["bundle"]["payloadDigest"] != payload_digest:
             raise Rejected("bundle payload digest mismatch")
         manifest, objects = load_archive(bundle_path)
+        if (operation.get("github", {}).get("repository") == "strata-silica/storage-gitops"
+                and (not state or state["appliedDigest"] != operation["bundle"]["digest"])
+                and operation["action"] != "rollback"):
+            import copy
+            import sys
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interfaces"))
+            from image_gate import rewrite
+            expected = copy.deepcopy(objects)
+            rewrite(expected)
+            if objects != expected:
+                raise Rejected("new bundle requires reviewed GHCR image digests")
         if manifest["releaseId"] != operation["releaseId"]:
             raise Rejected("bundle is bound to another release")
         if replay_only and manifest["contractDigest"] != contract_digest:

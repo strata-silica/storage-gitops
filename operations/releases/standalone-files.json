@@ -40,5 +40,9 @@
   "operations/interfaces/resources.py",
   "api/app/openapi.json",
   "operations/interfaces/check_history.py",
-  "operations/interfaces/app_runtime.py"
+  "operations/interfaces/app_runtime.py",
+  "operations/interfaces/image_gate.py",
+  "operations/interfaces/runtime_probe.py",
+  "operations/images/lock.json",
+  "docs/runtime-images.md"
 ]

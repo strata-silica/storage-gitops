@@ -48,3 +48,47 @@ class Images(unittest.TestCase):
             ),
         ):
             self.assertEqual(gate.probe("x", ["crictl"]), "integrity")
+
+    def test_exact_target_and_no_reuse(self):
+        import runtime_probe
+
+        a = runtime_probe.challenge("first", "a" * 40)
+        result = {
+            "challenge": a,
+            "states": dict.fromkeys(gate.inventory().values(), "passed"),
+        }
+        self.assertTrue(runtime_probe.check(result, a))
+        for target in ["first", "other"]:
+            with self.assertRaises(ValueError):
+                runtime_probe.check(result, runtime_probe.challenge(target, "a" * 40))
+        result["states"].popitem()
+        with self.assertRaises(ValueError):
+            runtime_probe.check(result, a)
+
+    def test_missing_target_stops_writers(self):
+        import os
+        import runtime_probe
+
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(runtime_probe.main(), 1)
+        for name in ["ceph-static-release", "storage-static-release"]:
+            s = (gate.ROOT / ".github/workflows" / (name + ".yml")).read_text()
+            self.assertLess(
+                s.index("runtime_probe.py"), s.index("refresh_kubeconfig.py")
+            )
+            self.assertLess(s.index("verify.sh"), s.index("runtime_probe.py"))
+
+    def test_harbor_and_init_references(self):
+        import yaml
+
+        for file in (gate.ROOT / "clusters/re8ch/components/harbor").glob("*.yaml"):
+            for obj in yaml.safe_load_all(file.read_text()):
+                if not obj:
+                    continue
+                pod = obj.get("spec", {}).get("template", {}).get("spec", {})
+                for container in pod.get("containers", []) + pod.get(
+                    "initContainers", []
+                ):
+                    self.assertEqual(
+                        container["image"], gate.resolve(container["image"])
+                    )

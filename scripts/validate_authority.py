@@ -46,6 +46,9 @@ assert "python operations/releases/refresh_kubeconfig.py --initialize" in releas
 assert "ssh -M" not in release
 for workflow_path in (root / ".github/workflows").glob("*.yml"):
     for job in yaml.safe_load(workflow_path.read_text())["jobs"].values():
+        if workflow_path.name == "customer-reconcile.yml" and job.get("uses") == "./.github/workflows/customer-image-check.yml":
+            assert job.get("needs") == "plan" and "secrets" not in job
+            continue
         runner = job.get("runs-on")
         assert runner == "ubuntu-24.04", workflow_path
 initializer = (root / "operations/releases/refresh_kubeconfig.py").read_text()

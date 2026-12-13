@@ -9,6 +9,7 @@ boundary.  It never reads a Helm repository index at release time.
 from __future__ import annotations
 
 import argparse
+import sys
 import hashlib
 import json
 import shutil
@@ -22,6 +23,9 @@ import yaml
 from unified_bundle import CLUSTER_SCOPED, canonical, digest, object_identity
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "operations/interfaces"))
+from image_gate import rewrite
+
 LOCK = ROOT / "contracts/releases/ceph/chart-locks.yaml"
 CONTRACTS = ROOT / "contracts/releases/ceph"
 RENDERED = ROOT / "operations/releases/ceph-static"
@@ -104,6 +108,7 @@ def render(entry: dict, chart: Path) -> list[dict]:
         if "helm.sh/hook" in annotations:
             raise ValueError(f'Helm hooks are forbidden: {object_identity(item)}')
         rewrite_images(item, entry["images"])
+        rewrite(item)
     documents.sort(key=object_identity)
     if len(documents) != entry["objectCount"]:
         raise ValueError(f'{entry["name"]} object count changed: {len(documents)}')

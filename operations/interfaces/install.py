@@ -27,6 +27,9 @@ def install(source, prefix, scalar_bundle=None):
     (library / 'operations/interfaces').mkdir(parents=True, exist_ok=True)
     shutil.copytree(source / 'api', library / 'api', dirs_exist_ok=True)
     shutil.copytree(source/'operations/interfaces',library/'operations/interfaces',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__'))
+    images = library / 'operations/images'
+    images.mkdir(exist_ok=True)
+    shutil.copyfile(source/'operations/images/lock.json', images/'lock.json')
     if bundle_data:
         (library/'assets').mkdir(exist_ok=True)
         (library/'assets/scalar.js').write_bytes(bundle_data)

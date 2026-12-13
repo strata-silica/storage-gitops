@@ -193,6 +193,9 @@ def ceph_schema(value):
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if arguments[:1] == ["images"]:
+        import image_gate
+        return image_gate.main(arguments[1:])
     if arguments[:1] == ["history"]:
         import check_history
         return check_history.main(arguments[1:])
@@ -218,8 +221,9 @@ def main(argv=None):
         import workflow_cli
         return workflow_cli.main(arguments[1:])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', action='version', version='storagectl 1.2.1')
+    parser.add_argument('--version', action='version', version='storagectl 1.3.0')
     commands = parser.add_subparsers(dest='service', required=True)
+    commands.add_parser("images",help="Resolve reviewed images and verify local CRI pulls")
     commands.add_parser("history",help="Inspect local HOT CHECK evidence")
     commands.add_parser("app",help="Authorize live Redis and ComfyUI operations")
     commands.add_parser("buffer", help="Process-owned RAM and OpenCL GPU buffers")
