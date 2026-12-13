@@ -19,7 +19,7 @@ def inventory():
     if not data or any(
         not re.fullmatch(r"sha256:[a-f0-9]{64}", d)
         or not re.fullmatch(
-            r"(?:ghcr.io|quay.io|docker.io|registry.k8s.io)/[a-z0-9._/-]+(?::[\w.-]+)?",
+            r"(?:ghcr\.io|quay\.io|docker\.io|registry\.k8s\.io)/[a-z0-9._/-]+(?::[\w.-]+)?",
             name,
         )
         for name, d in data.items()
