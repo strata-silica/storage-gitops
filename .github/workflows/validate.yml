@@ -72,6 +72,7 @@ jobs:
             --source "https://github.com/${GITHUB_REPOSITORY}" --revision "main@sha1:${GITHUB_SHA}" \
             --output json > "$RUNNER_TEMP/installer-oci.json"
           digest="$(jq -er .digest "$RUNNER_TEMP/installer-oci.json")"
+          mkdir "$RUNNER_TEMP/verified-installer"
           flux pull artifact "${reference}@${digest}" --output "$RUNNER_TEMP/verified-installer"
           for file in strata-storage.tar.gz strata-storage.json scalar.js; do
             cmp "dist/$file" "$RUNNER_TEMP/verified-installer/$file"
