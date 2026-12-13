@@ -1,0 +1,36 @@
+name: Customer runtime pull gate
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions: {contents: read, packages: read, attestations: read}
+jobs:
+  admission:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: release-reconciler-data-storage
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Verify signed image inventory
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: bash operations/images/verify.sh
+      - name: Require all eligible runtime targets before the first writer dispatch
+        env:
+          STORAGE_PROBE_TARGETS: ${{ vars.STORAGE_PROBE_TARGETS }}
+          STORAGE_PROBE_AUTH: ${{ secrets.STORAGE_PROBE_AUTH }}
+        run: |
+          set -euo pipefail
+          python operations/interfaces/runtime_probe.py | tee "$RUNNER_TEMP/preflight.json"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: admission-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/preflight.json
+          if-no-files-found: warn

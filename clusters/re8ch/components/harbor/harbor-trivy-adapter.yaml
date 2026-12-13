@@ -58,7 +58,7 @@ spec:
         fsGroup: 10000
       initContainers:
         - name: install-trivy-wrapper
-          image: ghcr.io/goharbor/trivy-adapter-photon:v2.15.0@sha256:6fd6de9cfbbb04cb1d94722cfa01cf71b8994d3f9e7891d3b03a89a7536480ba
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:6fd6de9cfbbb04cb1d94722cfa01cf71b8994d3f9e7891d3b03a89a7536480ba
           command: [sh, -c, "cp /usr/local/bin/trivy /opt/re8ch-trivy/trivy.real"]
           volumeMounts:
             - {name: trivy-command, mountPath: /opt/re8ch-trivy}
@@ -67,7 +67,7 @@ spec:
           # Harbor v2.15.1's adapter currently bundles Trivy 0.70.0, which
           # rejects the adapter's registry credential flags. Keep the Harbor
           # control plane on v2.15.1 while pinning the compatible scanner.
-          image: ghcr.io/goharbor/trivy-adapter-photon:v2.15.0@sha256:6fd6de9cfbbb04cb1d94722cfa01cf71b8994d3f9e7891d3b03a89a7536480ba
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:6fd6de9cfbbb04cb1d94722cfa01cf71b8994d3f9e7891d3b03a89a7536480ba
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

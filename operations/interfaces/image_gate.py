@@ -76,6 +76,8 @@ def classify(error):
 def resolve(image, mirror=""):
     data = inventory()
     name, _, digest = image.partition("@")
+    if digest and name == ORIGIN + ":" + digest.replace(":", "-"):
+        name = ORIGIN
     if name.startswith(("goharbor/", "amazon/")):
         name = "docker.io/" + name
     if digest and name in {ORIGIN, destination(mirror)} and digest in data.values():
@@ -142,13 +144,19 @@ def probe(ref, cli):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="storagectl images")
-    p.add_argument("action", choices=["list", "pull", "render"])
+    p.add_argument("action", choices=["list", "pull", "render", "serve"])
     p.add_argument("--mirror", default="")
     p.add_argument(
         "--phase", choices=["bootstrap", "recovery", "normal"], default="bootstrap"
     )
     p.add_argument("--k3s", action="store_true")
+    p.add_argument("--target")
+    p.add_argument("--port", type=int, default=9270)
     a = p.parse_args(argv)
+    if a.action == "serve":
+        from runtime_probe import serve
+
+        return serve(a)
     mirror = a.mirror if a.phase == "normal" else ""
     if a.action == "render":
         import yaml

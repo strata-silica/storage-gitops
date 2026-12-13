@@ -107,7 +107,7 @@ jobs:
             verify_args+=(--certificate-github-workflow-sha "$REUSE_SOURCE_COMMIT")
             oci_digest="$REUSE_DIGEST"
           else
-            kubectl kustomize "${fields[1]}" > "$RUNNER_TEMP/rendered.yaml"
+            kubectl kustomize "${fields[1]}" | python operations/interfaces/image_gate.py render > "$RUNNER_TEMP/rendered.yaml"
             python operations/releases/unified_bundle.py --contract "$CONTRACT" --rendered "$RUNNER_TEMP/rendered.yaml" \
               --output "$RUNNER_TEMP/release.bundle" > "$RUNNER_TEMP/bundle-metadata.json"
             install -d "$RUNNER_TEMP/oci"; cp "$RUNNER_TEMP/release.bundle" "$RUNNER_TEMP/bundle-metadata.json" "$RUNNER_TEMP/oci/"
@@ -138,9 +138,9 @@ jobs:
       (inputs.mode != 'reconcile' && needs.compile-sign.result == 'success'))
     needs: [validate, compile-sign]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 55
     environment: ${{ needs.validate.outputs.environment }}
-    permissions: {contents: read, id-token: write, packages: read}
+    permissions: {contents: read, id-token: write, packages: read, attestations: read}
     env:
       # The executor refreshes OIDC tokens during SSA, after the login step.
       EXECUTOR_AUDIENCE: '${{ needs.validate.outputs.audience }}'
@@ -165,6 +165,25 @@ jobs:
           jq -n --arg auth "$auth" '{auths:{"ghcr.io":{auth:$auth}}}' > "$DOCKER_CONFIG/config.json"
           chmod 0600 "$DOCKER_CONFIG/config.json"
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
+      - name: Verify signed image inventory before customer access
+        if: inputs.execute
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash operations/images/verify.sh
+      - name: Require fresh pulls from every bound target
+        if: inputs.execute
+        env:
+          STORAGE_PROBE_TARGETS: ${{ vars.STORAGE_PROBE_TARGETS }}
+          STORAGE_PROBE_AUTH: ${{ secrets.STORAGE_PROBE_AUTH }}
+        run: |
+          set -euo pipefail
+          python operations/interfaces/runtime_probe.py | tee "$RUNNER_TEMP/preflight.json"
+      - if: always() && inputs.execute
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: image-preflight-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/preflight.json
+          if-no-files-found: warn
       - name: Acquire exact OIDC identity and prove denials
         env:
           RELEASE_ID: '${{ needs.validate.outputs.release-id }}'

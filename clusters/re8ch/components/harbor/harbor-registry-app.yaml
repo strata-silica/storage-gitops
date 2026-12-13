@@ -177,7 +177,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: log
-          image: goharbor/harbor-log:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:af2dac4fbd9387e4eac34cd5f51a7a3132df5aa4c0d7778006287653bc9dbda4
           imagePullPolicy: IfNotPresent
           ports:
             - name: syslog
@@ -236,7 +236,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: postgresql
-          image: goharbor/harbor-db:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:7944d8594a48a8d014e1fa440bc788348f2a779fa2c612ed6b79390cd767e6db
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
@@ -293,7 +293,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: redis
-          image: goharbor/redis-photon:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:5669d4828805d9ed0bbfc18c101c6ec82d26a13cb9242b48f6348a3e3b2e4cca
           imagePullPolicy: IfNotPresent
           ports:
             - name: redis
@@ -331,7 +331,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: repair-repository-permissions
-          image: amazon/aws-cli:2.17.60
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:6b7484ab4ad2f69ae1d3665c91df54e42ab9d2b307f24be08f3a0c59948b8cb9
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 0
@@ -403,7 +403,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       initContainers:
         - name: render-filesystem-config
-          image: amazon/aws-cli:2.17.60
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:6b7484ab4ad2f69ae1d3665c91df54e42ab9d2b307f24be08f3a0c59948b8cb9
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -431,7 +431,7 @@ spec:
               mountPath: /target
       containers:
         - name: registry
-          image: goharbor/registry-photon:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:ebf0325c2661729dbb317cbf839608eb8b15cfa158911a94976f2c21563c466e
           imagePullPolicy: IfNotPresent
           ports:
             - name: registry
@@ -499,7 +499,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
       initContainers:
         - name: render-filesystem-config
-          image: amazon/aws-cli:2.17.60
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:6b7484ab4ad2f69ae1d3665c91df54e42ab9d2b307f24be08f3a0c59948b8cb9
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -527,7 +527,7 @@ spec:
               mountPath: /target
       containers:
         - name: registryctl
-          image: goharbor/harbor-registryctl:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:554147a956989175f63f8d41573d716c6ddf6052acd1749c88c0f99ce6ee2bff
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
@@ -592,7 +592,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: core
-          image: goharbor/harbor-core:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:887a85b8ea98b76bfc9f715f1a0785bb99f9a1034241513902dd6e95be922a83
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
@@ -675,7 +675,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: portal
-          image: goharbor/harbor-portal:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:ac55161c57a8351807adf8f8def264bdd52667c371d0436beefebdac4341c9e2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -724,7 +724,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: jobservice
-          image: goharbor/harbor-jobservice:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:0de4fd2ce3a02d3e6591b439e4674ea085885ddf43652b44004cc67eb19dba12
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
@@ -793,7 +793,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: proxy
-          image: goharbor/nginx-photon:v2.15.1
+          image: ghcr.io/strata-silica/storage-gitops-runtime@sha256:1f9d06d040f2478f6cf7f6da0091877bf987a641810f4bfaadb2a87d73dbf4fb
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

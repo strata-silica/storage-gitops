@@ -45,8 +45,12 @@ jobs:
             matrix=$(python3 operations/customers/reconcile_plan.py --customer "$CUSTOMER")
           fi
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-  reconcile:
+  admission:
     needs: plan
+    permissions: {contents: read, packages: read, attestations: read}
+    uses: ./.github/workflows/customer-image-check.yml
+  reconcile:
+    needs: [plan, admission]
     strategy:
       fail-fast: false
       max-parallel: 1

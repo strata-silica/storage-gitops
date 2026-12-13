@@ -147,3 +147,5 @@ boundary. Failures and interruptions remain visible. Retain records until
 the operator archives or removes them. Following the
 [biziops HOT CHECK model](https://github.com/biziops/hotcheck), every
 state-changing test runs again even when matching evidence exists.
+
+[Runtime images and CRI admission](runtime-images.md)
