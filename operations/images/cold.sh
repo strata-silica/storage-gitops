@@ -55,7 +55,7 @@ import concurrent.futures
 import os
 socket=os.environ["SOCKET"]
 cli=["sudo",os.path.join(os.path.dirname(socket),"crictl"),"--runtime-endpoint","unix://"+socket,"--timeout","600s"]
-refs=[ORIGIN+"@"+d for d in sorted(set(inventory().values()))]
+refs=[resolve(name) for name in inventory()]
 with concurrent.futures.ThreadPoolExecutor(3) as workers:
     results=list(workers.map(lambda ref:probe(ref,cli),refs))
 report=dict(phase=os.environ["PHASE"],empty=True,registryOffline=True,images=dict(zip(refs,results)))
@@ -97,7 +97,7 @@ SOCKET="$sock" python - <<'PY'
 from image_gate import *
 import os
 sock=os.environ["SOCKET"]
-result=probe(ORIGIN+"@sha256:"+"0"*64,["sudo",os.path.dirname(sock)+"/crictl","--runtime-endpoint","unix://"+sock])
+result=probe("ghcr.io/goharbor/trivy-adapter-photon@sha256:"+"0"*64,["sudo",os.path.dirname(sock)+"/crictl","--runtime-endpoint","unix://"+sock])
 print("negative pull:",result)
 if result!="not_found":sys.exit(1)
 PY

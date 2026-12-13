@@ -18,9 +18,9 @@ Independent Kubernetes storage with Rook and Ceph, OCI hosting with Harbor, and 
 Install on release or customer request. Scheduled checks only observe. Deployment receipts and functional checks are tracked separately.
 
 <!-- customer-deployments:start -->
-| Customer | Rook | Ceph (CSI + storage) | Harbor | Files (Rclone) | File MCP | Rclone CSI (optional) |
-| --- | --- | --- | --- | --- | --- | --- |
-| RE8CH | [![Rook](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rook-ceph-deployment.svg)](customers/deployments.json) | [![Ceph (CSI + storage)](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-ceph-deployment.svg)](customers/deployments.json) | [![Harbor](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-harbor-deployment.svg)](customers/deployments.json) | [![Files (Rclone)](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-deployment.svg)](customers/deployments.json) | [![File MCP](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-cloud-disk-mcp-deployment.svg)](customers/deployments.json) | [![Rclone CSI (optional)](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rclone-storage-deployment.svg)](customers/deployments.json) |
+| Customer | Rook | Ceph (CSI + storage) | Harbor | Rclone CSI (optional) |
+| --- | --- | --- | --- | --- |
+| RE8CH | [![Rook](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rook-ceph-deployment.svg)](customers/deployments.json) | [![Ceph (CSI + storage)](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-ceph-deployment.svg)](customers/deployments.json) | [![Harbor](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-harbor-deployment.svg)](customers/deployments.json) | [![Rclone CSI (optional)](https://strata-silica.github.io/storage-gitops/customer-status/re8ch-rclone-storage-deployment.svg)](customers/deployments.json) |
 <!-- customer-deployments:end -->
 
 [storagectl](docs/storage-api.md) · [Install](docs/standalone-storage.md) · [Release policy](docs/version-delivery.md) · [Status](https://github.com/strata-silica/storage-gitops/actions/workflows/customer-status.yml)

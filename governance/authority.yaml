@@ -38,8 +38,6 @@ spec:
         - release-executor-data-storage
       releases:
         - main-data-storage-harbor
-        - main-data-storage-cloud-disk
-        - main-data-storage-toolhive-system
     bucket-object-storage:
       disposition: inventory
     runtime-anatomy:

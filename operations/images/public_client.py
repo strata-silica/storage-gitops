@@ -145,10 +145,9 @@ def check(root, tag, previous, expected):
     refs = subprocess.check_output(
         [cli(candidate), "images", "list", "--phase", "recovery"], text=True
     ).splitlines()
-    if len(set(refs)) < 31 or not all(
-        re.fullmatch(re.escape(REGISTRY) + r"-runtime@sha256:[a-f0-9]{64}", ref)
-        for ref in refs
-    ):
+    lock = json.loads((candidate.parent / "strata-storage/operations/images/lock.json").read_bytes())
+    expected_refs = [key.split(":")[0] + "@" + value for key, value in lock.items()]
+    if not refs or sorted(refs) != sorted(expected_refs):
         raise ValueError("incomplete runtime inventory")
     installer = REGISTRY + "-installer:sha-" + revision
     target = candidate.parent / "oci"
@@ -182,7 +181,7 @@ def check(root, tag, previous, expected):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--version", required=True)
-    p.add_argument("--previous", default="v1.3.0")
+    p.add_argument("--previous", default="v1.3.1")
     p.add_argument("--revision")
     a = p.parse_args()
     with tempfile.TemporaryDirectory() as d:

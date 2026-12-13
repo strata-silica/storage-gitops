@@ -3,7 +3,7 @@ name: Storage accepted reconcile
 on:
   workflow_dispatch:
     inputs:
-      release_id: {type: choice, options: [main-data-storage-toolhive-system], required: true}
+      release_id: {type: choice, options: [main-data-storage-harbor], required: true}
       delivery_id: {type: string, required: false}
       accepted_digest: {type: string, required: false}
 permissions: {contents: read}
@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           url=$(gh workflow run storage-static-release.yml --ref main \
-            -f contract=contracts/releases/main-domain/main-data-storage-toolhive-system.yaml \
+            -f contract=contracts/releases/main-domain/main-data-storage-harbor.yaml \
             -f mode=reconcile -f execute=true -f expected_accepted_digest="$EXPECTED_DIGEST")
           run_id="${url##*/}"
           [[ "$run_id" =~ ^[0-9]+$ ]]

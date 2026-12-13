@@ -10,8 +10,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCK = ROOT / "operations/images/lock.json"
-ORIGIN = "ghcr.io/strata-silica/storage-gitops-runtime"
-SIGNER = "https://github.com/strata-silica/storage-gitops/.github/workflows/runtime-images.yml@refs/heads/main"
+def category(name):
+    if any(x in name for x in ("csiaddons/", "csi-driver-rclone", "registrar:v2.16", "livenessprobe")):
+        return "extensions"
+    return "core"
 
 
 def inventory():
@@ -30,7 +32,7 @@ def inventory():
 
 def destination(mirror=""):
     if not mirror:
-        return ORIGIN
+        return "publisher"
     if (
         not re.fullmatch(
             r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?::[0-9]{1,5})?(?:/[a-z0-9][a-z0-9._-]*)*",
@@ -39,7 +41,7 @@ def destination(mirror=""):
         or ".." in mirror
     ):
         raise ValueError("invalid mirror")
-    return mirror + "/strata-silica/storage-gitops-runtime"
+    return mirror
 
 
 def classify(error):
@@ -86,21 +88,20 @@ def classify(error):
 def resolve(image, mirror=""):
     data = inventory()
     name, _, digest = image.partition("@")
-    if digest and name == ORIGIN + ":" + digest.replace(":", "-"):
-        name = ORIGIN
-    if name.startswith(("goharbor/", "amazon/")):
+    if name.startswith("goharbor/"):
         name = "docker.io/" + name
-    if digest and name in {ORIGIN, destination(mirror)} and digest in data.values():
-        return destination(mirror) + "@" + digest
+    prefix = destination(mirror) + "/" if mirror else ""
+    if prefix and name.startswith(prefix):
+        name = name[len(prefix):]
     matches = {
-        d
+        prefix + ref.split(":")[0] + "@" + d
         for ref, d in data.items()
         if (name == ref or (digest and name == ref.split(":")[0]))
         and (not digest or digest == d)
     }
     if len(matches) != 1:
         raise ValueError("unreviewed image")
-    return destination(mirror) + "@" + matches.pop()
+    return matches.pop()
 
 
 def rewrite(obj, mirror=""):
@@ -155,6 +156,7 @@ def probe(ref, cli):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="storagectl images")
     p.add_argument("action", choices=["list", "pull", "render", "serve"])
+    p.add_argument("--group", choices=["all", "core", "extensions"], default="all")
     p.add_argument("--mirror", default="")
     p.add_argument(
         "--phase", choices=["bootstrap", "recovery", "normal"], default="bootstrap"
@@ -176,8 +178,10 @@ def main(argv=None):
         print(yaml.safe_dump_all(docs, sort_keys=False))
         return 0
     rows = []
-    for digest in sorted(set(inventory().values())):
-        ref = destination(mirror) + "@" + digest
+    for name, digest in inventory().items():
+        if a.group != "all" and category(name) != a.group:
+            continue
+        ref = resolve(name, mirror)
         if a.action == "list":
             print(ref)
             continue

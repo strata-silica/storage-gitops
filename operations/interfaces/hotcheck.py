@@ -105,10 +105,10 @@ class Files(Native):
         self.obj = self.remote + name
         self.base += [
             "-n",
-            "cloud-disk",
+            os.getenv("STORAGE_RCLONE_NAMESPACE", "storage-rclone"),
             "exec",
             "-i",
-            "deployment/cloud-disk",
+            ("deployment/" + os.getenv("STORAGE_RCLONE_DEPLOYMENT", "rclone")),
             "-c",
             "rclone",
             "--",

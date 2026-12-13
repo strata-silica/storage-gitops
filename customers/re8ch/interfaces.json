@@ -37,13 +37,7 @@
       "directAPIAuthentication": "native Ceph Dashboard JWT"
     },
     "rclone": {
-      "privateOrigin": "http://cloud-disk-internal.cloud-disk.svc.cluster.local:8081",
-      "namespace": "cloud-disk",
-      "deployment": "cloud-disk",
-      "container": "gateway",
-      "apiPath": "/internal/call",
-      "schemaPath": "/openapi.json",
-      "operatorTransport": "existing Kubernetes pods/exec authorization; producer-held credential never exported"
+      "operatorTransport": "customer-configured Rclone endpoint or explicit Kubernetes deployment"
     }
   }
 }

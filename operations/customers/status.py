@@ -11,7 +11,7 @@ from reconcile_plan import ROOT, plan
 
 sys.path.insert(0, str(ROOT / "operations/releases"))
 from ssa_executor import Executor, READY_KINDS
-from observe_runtime import mcp_health
+
 
 
 def inspect(row):
@@ -39,20 +39,6 @@ def inspect(row):
             continue
         if obj["kind"] in READY_KINDS:
             results.append("healthy" if Executor().healthy(obj)[0] else "degraded")
-        elif obj["kind"] == "MCPServer":
-            live = subprocess.check_output(
-                [
-                    "kubectl",
-                    "get",
-                    "mcpservers.toolhive.stacklok.dev",
-                    obj["metadata"]["name"],
-                    "-n",
-                    contract["target"]["namespace"],
-                    "-o",
-                    "json",
-                ]
-            )
-            results.append(mcp_health(obj, json.loads(live))["status"])
     if "degraded" in results:
         return "degraded"
     return "healthy" if results and set(results) == {"healthy"} else "unknown"

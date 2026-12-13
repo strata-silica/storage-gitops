@@ -97,7 +97,7 @@ python operations/interfaces/storagectl.py rclone-cli --context "$KUBE_CONTEXT" 
 ```
 
 An approved private HTTP service may explicitly opt in with `--allow-http`.
-The existing service is `cloud-disk-internal` in `cloud-disk`; network access and
+Set STORAGE_RCLONE_NAMESPACE and STORAGE_RCLONE_DEPLOYMENT for an external deployment. Network access and
 credentials must both be delegated to the infrastructure consumer. The client
 does not open a public route, bypass RBAC or broaden network policy. An
 authorized operator can instead use `--context` without `--url`: the request
