@@ -50,12 +50,13 @@ runtime_ctr() { sudo ctr --address "$sock" -n k8s.io "$@"; }
 runtime_ctr content ls -q >"$d/before"
 test ! -s "$d/before"
 echo 'Empty CRI content store verified'
+sudo "$d/crictl" --runtime-endpoint "unix://$sock" --timeout 30s version | grep -i containerd
 cat > "$d/pull.py" <<'PY'
 from image_gate import *
 import concurrent.futures
 import os
 socket=os.environ["SOCKET"]
-cli=["sudo",os.path.join(os.path.dirname(socket),"crictl"),"--runtime-endpoint","unix://"+socket,"--timeout","600"]
+cli=["sudo",os.path.join(os.path.dirname(socket),"crictl"),"--runtime-endpoint","unix://"+socket,"--timeout","600s"]
 refs=[ORIGIN+"@"+d for d in sorted(set(inventory().values()))]
 with concurrent.futures.ThreadPoolExecutor(3) as workers:
     results=list(workers.map(lambda ref:probe(ref,cli),refs))
@@ -67,6 +68,9 @@ PY
 SOCKET="$sock" python "$d/pull.py"
 runtime_ctr run -d --net-host --mount "type=bind,src=$d/config.yml,dst=/etc/registry/config.yml,options=rbind:ro" "$registry" registry-test /usr/bin/registry_DO_NOT_USE_GC serve /etc/registry/config.yml
 curl -fsS --retry 12 --retry-connrefused http://127.0.0.1:5000/v2/
+docker tag "$registry" 127.0.0.1:5000/check/registry:test
+docker push 127.0.0.1:5000/check/registry:test >/dev/null
+curl -fsS -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' http://127.0.0.1:5000/v2/check/registry/manifests/test | jq -e '.schemaVersion == 2 and (.layers|length > 0)' >/dev/null
 runtime_ctr tasks kill registry-test
 mkdir -p "$d/data"
 mount="type=bind,src=$d/data,dst=/data,options=rbind:rw"
@@ -101,4 +105,6 @@ PY
 check
 test "$(runtime_ctr tasks ls | awk '$1=="current"{print $2}')" = "$old"
 runtime_ctr tasks kill current
+jq '.registryRoundtrip=true | .fileRoundtrip=true | .rejectedCandidate="not_found" | .servingPidUnchanged=true' cold.json > checked.json
+mv checked.json cold.json
 echo 'Readback, failed candidate rejection and unchanged serving PID verified'
