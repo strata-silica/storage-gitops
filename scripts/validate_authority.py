@@ -49,6 +49,9 @@ for workflow_path in (root / ".github/workflows").glob("*.yml"):
         if workflow_path.name == "customer-reconcile.yml" and job.get("uses") == "./.github/workflows/customer-image-check.yml":
             assert job.get("needs") == "plan" and "secrets" not in job
             continue
+        if workflow_path.name == "version.yml" and job.get("uses") == "./.github/workflows/cold-storage.yml":
+            assert job.get("needs") == "promote" and "secrets" not in job
+            continue
         runner = job.get("runs-on")
         assert runner == "ubuntu-24.04", workflow_path
 initializer = (root / "operations/releases/refresh_kubeconfig.py").read_text()

@@ -1,5 +1,7 @@
 # Strata Silica · Storage GitOps
 
+[Public downloads](https://github.com/strata-silica/storage-gitops/releases/latest) · [Install and recovery checks](docs/runtime-images.md)
+
 **English** · [简体中文](README.zh-CN.md)
 
 Independent Kubernetes storage with Rook and Ceph, OCI hosting with Harbor, and external storage through Rclone.
