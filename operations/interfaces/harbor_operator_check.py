@@ -24,9 +24,10 @@ def customer_readiness(get):
         raise RuntimeError("private project not verified")
     checks = dict(privateProject=True, buildPush=False, pullOnly=False,
                   expiringWithinDay=False, auditVisible=False, robotEvents=False)
+    project_id = int(project["project_id"])
     now = time.time()
     for page in range(1, 101):
-        rows = get(f"projects/re8ch/robots?page={page}&page_size=100")
+        rows = get(f"robots?q=level%3Dproject%2Cproject_id%3D{project_id}&page={page}&page_size=100")
         if not isinstance(rows, list):
             raise RuntimeError("invalid project inventory")
         for row in rows:

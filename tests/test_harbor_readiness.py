@@ -15,8 +15,8 @@ class Readiness(unittest.TestCase):
 
         rows = [robot("other", ["pull", "push"]), robot("re8ch", ["pull", "push"], 1),
                 robot("re8ch", ["pull"])]
-        data = {"projects/re8ch": dict(name="re8ch", metadata=dict(public="false")),
-                "projects/re8ch/robots?page=1&page_size=100": rows,
+        data = {"projects/re8ch": dict(name="re8ch", project_id=7, metadata=dict(public="false")),
+                "robots?q=level%3Dproject%2Cproject_id%3D7&page=1&page_size=100": rows,
                 "projects/re8ch/logs?page=1&page_size=100": []}
         result = customer_readiness(data.__getitem__)
         self.assertTrue(result["pullOnly"])
