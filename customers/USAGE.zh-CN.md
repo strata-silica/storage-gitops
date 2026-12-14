@@ -21,7 +21,7 @@ Storage GitOps 使用客户自己的 Kubernetes 身份、配置、签名密钥�
 
 ## 新增客户
 
-1. 在 `customers/customers.json` 加一条（只有我们负责交付时才加 `customers/reconcile.json`）。同一个 PR 里运行 `python operations/customers/readme_table.py`；两个 README 的表格与声明不一致时 CI 失败。新行在客户开启上报前显示 `reporting off`。徽章 URL 固定，之后状态变化只更新 Pages，不需要提交。
+1. 在 `customers/customers.json` 加一条（只有我们负责交付时才加 `customers/reconcile.json`）。同一个 PR 里运行 `python operations/customers/readme_table.py`；两个 README 的表格与声明不一致时 CI 失败。README 只展示 `relationship: customer` 的真实客户，实验室和设计伙伴只在 Pages 上出现。新行在客户开启上报前显示 `reporting off`。徽章 URL 固定，之后状态变化只更新 Pages，不需要提交。
 2. 客户把 `customers/access/overlays/example` 复制成 `customers/access/overlays/<id>`，填入上报用户名、状态记录的命名空间和名字、（可选）CephCluster，并用客户自己的管理员身份 apply。供应商从不代为 apply。
 3. 按英文文档的 Enable reporting 一节配置受保护的 `release-customer-report-<id>` 环境，然后运行一次 `customer-usage`。
 

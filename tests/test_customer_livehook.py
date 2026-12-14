@@ -60,8 +60,8 @@ class ReadmeTableTests(unittest.TestCase):
 
     def test_every_customer_gets_a_row_and_undeclared_components_stay_empty(self):
         registry = {'publicStatusBase': 'https://example.test/s', 'customers': [
-            {'id': 'acme', 'name': 'A|cme', 'products': ['rook-ceph', 'ceph-csi']},
-            {'id': 'beta', 'name': 'Beta', 'products': ['harbor']}]}
+            {'id': 'acme', 'name': 'A|cme', 'relationship': 'customer', 'products': ['rook-ceph', 'ceph-csi']},
+            {'id': 'beta', 'name': 'Beta', 'relationship': 'customer', 'products': ['harbor']}]}
         rows = readme_table.table(registry, {}).splitlines()
         self.assertEqual(len(rows), 6)
         acme, beta = rows[3], rows[4]
@@ -74,9 +74,17 @@ class ReadmeTableTests(unittest.TestCase):
             self.assertIn('-native.svg', row)
             self.assertIn('-usage.svg', row)
 
+    def test_qualification_labs_are_not_listed_as_customers(self):
+        registry = {'publicStatusBase': 'https://example.test/s', 'customers': [
+            {'id': 'lab', 'name': 'Lab', 'relationship': 'qualification-lab', 'products': ['rook-ceph']},
+            {'id': 'partner', 'name': 'Partner', 'relationship': 'design-partner', 'products': ['rook-ceph']}]}
+        table = readme_table.table(registry, {})
+        self.assertNotIn('Lab', table)
+        self.assertNotIn('Partner', table)
+
     def test_invited_service_without_receipt_keeps_its_cell(self):
         registry = {'publicStatusBase': 'https://example.test/s',
-                    'customers': [{'id': 'acme', 'name': 'Acme', 'products': ['rook-ceph']}]}
+                    'customers': [{'id': 'acme', 'name': 'Acme', 'relationship': 'customer', 'products': ['rook-ceph']}]}
         row = readme_table.table(registry, {'acme': {'rclone-storage'}}).splitlines()[3]
         self.assertIn('acme-rclone-storage-deployment.svg', row)
 

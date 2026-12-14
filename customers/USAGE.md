@@ -59,7 +59,8 @@ releases must not be relabeled as a new native installation.
 1. Add the customer to `customers/customers.json` (and `customers/reconcile.json`
    only when the supplier delivers for them). In the same pull request run
    `python operations/customers/readme_table.py`; CI fails if either README
-   table differs from the declaration. The new row shows `reporting off` until
+   table differs from the declaration. Only `relationship: customer` entries appear in the README; labs and design
+   partners stay on Pages. The new row shows `reporting off` until
    the customer opts in. Badge URLs are fixed, so later status changes only
    update Pages and never require a commit.
 2. The customer copies `customers/access/overlays/example` to

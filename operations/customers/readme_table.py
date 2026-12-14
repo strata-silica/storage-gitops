@@ -51,10 +51,10 @@ def table(registry, invitations):
     rows = [START, '| Customer | '+' | '.join(titles)+' |',
             '| '+' | '.join(['---']*(len(titles)+1))+' |']
     for customer in registry['customers']:
+        if customer.get('relationship') != 'customer':
+            continue  # README lists real customers only; labs and partners stay on Pages
         cid, shown = customer['id'], enabled(customer, invitations)
         cells = [customer['name'].replace('|', '\\|').replace('\n', ' ')]
-        if customer.get('relationship') == 'qualification-lab':
-            cells[0] += ' (qualification lab)'
         for title, component, _ in COMPONENTS:
             cells.append(_cell(title, f'{base}/{cid}-{component}-deployment.svg', STATUS_PAGE)
                          if component in shown else '—')
