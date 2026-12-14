@@ -15,6 +15,52 @@ ORIGIN = "https://registry.re8ch.com"
 PROJECT = "strata-infrastructure"
 
 
+def customer_readiness(get):
+    """Summarize provider state without exporting account names or audit records."""
+    project = get("projects/re8ch")
+    if project.get("name") != "re8ch" or str(
+        (project.get("metadata") or {}).get("public")
+    ).lower() != "false":
+        raise RuntimeError("private project not verified")
+    checks = dict(privateProject=True, buildPush=False, pullOnly=False,
+                  expiringWithinDay=False, auditVisible=False, robotEvents=False)
+    project_id = int(project["project_id"])
+    now = time.time()
+    for page in range(1, 101):
+        rows = get(f"robots?q=level%3Dproject%2Cproject_id%3D{project_id}&page={page}&page_size=100")
+        if not isinstance(rows, list):
+            raise RuntimeError("invalid project inventory")
+        for row in rows:
+            if row.get("disable") or row.get("level") != "project":
+                continue
+            expiry = int(row.get("expires_at") or 0)
+            if expiry != -1 and expiry <= now:
+                continue
+            permissions = row.get("permissions") or []
+            if len(permissions) != 1 or permissions[0].get("namespace") != "re8ch":
+                continue
+            if expiry != -1 and expiry <= now + 86400:
+                checks["expiringWithinDay"] = True
+            access = {(a["resource"], a["action"]) for a in permissions[0]["access"]}
+            if ("repository", "pull") in access:
+                if ("repository", "push") in access:
+                    checks["buildPush"] = True
+                elif access <= {("repository", "pull"), ("repository", "list"),
+                                ("artifact", "read"), ("artifact", "list")}:
+                    checks["pullOnly"] = True
+        if len(rows) < 100:
+            break
+    else:
+        raise RuntimeError("incomplete project inventory")
+    logs = get("projects/re8ch/logs?page=1&page_size=100")
+    if not isinstance(logs, list):
+        raise RuntimeError("invalid audit response")
+    checks["auditVisible"] = bool(logs)
+    checks["robotEvents"] = any("robot" in str(r.get("resource_type", "")).lower()
+                                for r in logs)
+    return checks
+
+
 def operator_check():
     binding = os.environ.pop("OPERATOR_BINDING", "")
     if not binding:
@@ -49,6 +95,14 @@ def operator_check():
         if status != expected:
             raise RuntimeError(f"{method} {path} returned HTTP {status}")
         return json.loads(raw) if raw.strip() else {}
+
+    mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "readiness":
+        result = customer_readiness(lambda path: request("GET", path, 200))
+        print(json.dumps(result, sort_keys=True))
+        return
+    if mode != "probe":
+        raise RuntimeError("invalid check mode")
 
     def verify_no_probes():
         for page in range(1, 101):

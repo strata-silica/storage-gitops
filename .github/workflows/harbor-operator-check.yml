@@ -1,6 +1,12 @@
 name: Supervised RE8CH Harbor project check
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [readiness, probe]
+        default: readiness
+        required: true
 permissions: {contents: read}
 concurrency:
   group: re8ch-harbor-operator-check
@@ -14,7 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
-      - name: Manage disposable scoped robot and verify cleanup
+      - name: Run supervised Harbor check
         env:
+          CHECK_MODE: ${{ inputs.mode }}
           OPERATOR_BINDING: ${{ secrets.HARBOR_ADMIN_RECOVERY }}
         run: python3 operations/interfaces/harbor_operator_check.py
