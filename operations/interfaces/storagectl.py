@@ -193,6 +193,9 @@ def ceph_schema(value):
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if arguments[:1] == ["harbor"] and arguments[1:2] and arguments[1] in ("account", "robot", "member", "project", "access"):
+        import harbor_access
+        return harbor_access.main(arguments[1:])
     if arguments[:1] == ["images"]:
         import image_gate
         return image_gate.main(arguments[1:])
@@ -221,7 +224,7 @@ def main(argv=None):
         import workflow_cli
         return workflow_cli.main(arguments[1:])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', action='version', version='storagectl 1.4.0')
+    parser.add_argument('--version', action='version', version='storagectl 1.5.0')
     commands = parser.add_subparsers(dest='service', required=True)
     commands.add_parser("images",help="Resolve reviewed images and verify local CRI pulls")
     commands.add_parser("history",help="Inspect local HOT CHECK evidence")

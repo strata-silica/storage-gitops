@@ -23,6 +23,7 @@
   "api/NOTICE.md",
   "operations/interfaces/verify_harbor.py",
   "operations/interfaces/console.py",
+  "operations/interfaces/harbor_access.py",
   "operations/interfaces/workflow.py",
   "operations/interfaces/workflow_cli.py",
   "operations/interfaces/publish_reference.py",

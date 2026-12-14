@@ -248,6 +248,14 @@ def handler(bridge,session,reports,launch=None):
                     elif provider in ('harbor','rook','ceph','rclone'):value=projected(provider,self.origin)
                     else:raise ValueError('unknown schema')
                     return self.reply(200,value)
+                if path.startswith('/v1/harbor/access/'):
+                    import harbor_access
+                    op = path.removeprefix(harbor_access.PREFIX).replace('/', ' ')
+                    if self.command != 'POST' or op not in harbor_access.OPS:
+                        return self.reply(404, {'error': 'unknown Harbor operation'})
+                    if self.headers.get_content_type() != 'application/json':
+                        return self.reply(415, {'error': 'JSON required'})
+                    return self.reply(*harbor_access.request(op, json.loads(data or b'{}')))
                 if path.startswith('/native/'):
                     parts=self.path.split('/',3)
                     if len(parts)!=4 or parts[2] not in ('harbor','rook','ceph','rclone'):raise ValueError('known native provider required')

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Strata Silica Storage API",
-    "version": "1.2.0",
+    "version": "1.5.0",
     "description": "Loopback-only client bridge. The browser session uses the operator who explicitly started storagectl console; this is not an anonymous remote administrator service. Private native APIs retain their provider authorization. Rook desired-state writes use GitOps/SSA."
   },
   "servers": [
@@ -2044,6 +2044,881 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/project/list": {
+      "post": {
+        "summary": "Harbor project list",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessProjectList",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/project/create": {
+      "post": {
+        "summary": "Harbor project create",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessProjectCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/account/list": {
+      "post": {
+        "summary": "Harbor account list",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessAccountList",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/account/create": {
+      "post": {
+        "summary": "Harbor account create",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessAccountCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "sink": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "email",
+                  "sink"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/account/inspect": {
+      "post": {
+        "summary": "Harbor account inspect",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessAccountInspect",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/account/delete": {
+      "post": {
+        "summary": "Harbor account delete",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessAccountDelete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/member/list": {
+      "post": {
+        "summary": "Harbor member list",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessMemberList",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/member/grant": {
+      "post": {
+        "summary": "Harbor member grant",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessMemberGrant",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "user": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "guest",
+                      "developer",
+                      "maintainer",
+                      "project-admin",
+                      "limited-guest"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "user",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/member/update": {
+      "post": {
+        "summary": "Harbor member update",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessMemberUpdate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "guest",
+                      "developer",
+                      "maintainer",
+                      "project-admin",
+                      "limited-guest"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "id",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/member/revoke": {
+      "post": {
+        "summary": "Harbor member revoke",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessMemberRevoke",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "id",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/robot/list": {
+      "post": {
+        "summary": "Harbor robot list",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessRobotList",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "page"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/robot/create": {
+      "post": {
+        "summary": "Harbor robot create",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessRobotCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "pull",
+                      "build-push"
+                    ]
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "sink": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "name",
+                  "plan",
+                  "days",
+                  "sink"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/robot/inspect": {
+      "post": {
+        "summary": "Harbor robot inspect",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessRobotInspect",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/robot/rotate": {
+      "post": {
+        "summary": "Harbor robot rotate",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessRobotRotate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "pull",
+                      "build-push"
+                    ]
+                  },
+                  "sink": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "id",
+                  "plan",
+                  "sink",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/robot/revoke": {
+      "post": {
+        "summary": "Harbor robot revoke",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessRobotRevoke",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "id",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/robot/enable": {
+      "post": {
+        "summary": "Harbor robot enable",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessRobotEnable",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "id",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/robot/delete": {
+      "post": {
+        "summary": "Harbor robot delete",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessRobotDelete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "id",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/access/audit": {
+      "post": {
+        "summary": "Harbor access audit",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessAccessAudit",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "page"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/harbor/access/access/verify": {
+      "post": {
+        "summary": "Harbor access verify",
+        "tags": [
+          "Harbor access"
+        ],
+        "operationId": "harborAccessAccessVerify",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^sha256:[a-f0-9]{64}$"
+                  },
+                  "sink": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "project",
+                  "repository",
+                  "digest",
+                  "sink"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scoped operator result without credential material"
+          },
+          "default": {
+            "description": "Rejected operation or unavailable provider"
           }
         }
       }
