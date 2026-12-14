@@ -4,11 +4,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call as invoked, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "operations/interfaces"))
-import harbor_access as h
+import harbor_access as h  # noqa: E402
 
 
 class Access(unittest.TestCase):
@@ -134,7 +134,7 @@ class Access(unittest.TestCase):
         )
         old = dict(active, id=2, disable=True)
         with patch.object(h, "operator_client") as client:
-            call = client.return_value = (origin, unittest.mock.Mock())
+            call = client.return_value = (origin, Mock())
             api = call[1]
             api.side_effect = [project, active, old]
             self.assertEqual(run(plan, False)[1]["eligible"], 1)
@@ -161,3 +161,80 @@ class Access(unittest.TestCase):
             self.assertEqual(api.call_args_list[-2].args, ("DELETE", "robots/2"))
             api.side_effect = [project, active, h.InterfaceError(404, "gone")]
             self.assertEqual(run(plan, True)[1]["absent"], 1)
+
+
+class ProviderProject(unittest.TestCase):
+    binding = "d8f66e3b-343f-435d-a02c-f632b4b00435"
+    project = "binding-" + binding.replace("-", "")
+    args = dict(binding=binding, repository="demo-image")
+    user = dict(user_id=7, sysadmin_flag=True)
+    private = dict(name=project, owner_id=7, metadata={"public": "false"})
+
+    def test_ensure(self):
+        self.assertNotIn("project ensure", h.OPS)
+        for create in [[], [None], [h.InterfaceError(409, "race")]]:
+            with (
+                self.subTest(create=create),
+                patch.object(h, "operator_client") as client,
+            ):
+                call = Mock()
+                client.return_value = ("https://registry.example.org", call)
+                steps = [h.InterfaceError(404, "missing"), *create] if create else []
+                call.side_effect = [self.user, *steps, self.private]
+                self.assertEqual(
+                    h.request("project ensure", self.args),
+                    (
+                        200,
+                        {
+                            "project": self.project,
+                            "repository": "demo-image",
+                            "private": True,
+                        },
+                    ),
+                )
+                expected = [invoked("GET", "users/current")]
+                read = invoked("GET", "projects/" + self.project)
+                if create:
+                    expected += [
+                        read,
+                        invoked(
+                            "POST",
+                            "projects",
+                            {
+                                "project_name": self.project,
+                                "metadata": {"public": "false"},
+                            },
+                        ),
+                    ]
+                self.assertEqual(call.call_args_list, expected + [read])
+
+    @patch.object(h, "operator_client")
+    def test_reject_mismatch(self, client):
+        call = Mock()
+        client.return_value = ("https://registry.example.org", call)
+        for change in (
+            dict(owner_id=8),
+            dict(metadata={}),
+            dict(metadata={"public": True}),
+            dict(name="other"),
+            dict(registry_id=1),
+            dict(deleted=True),
+        ):
+            call.side_effect = [self.user, dict(self.private, **change)]
+            self.assertEqual(h.request("project ensure", self.args)[0], 409)
+        call.side_effect = [dict(self.user, sysadmin_flag=False)]
+        self.assertEqual(h.request("project ensure", self.args)[0], 403)
+        call.side_effect = [self.user, h.InterfaceError(401, "unauthorized")]
+        self.assertEqual(h.request("project ensure", self.args)[0], 401)
+
+    @patch.object(h, "operator_client")
+    def test_invalid_target(self, client):
+        for change in (
+            dict(binding="re8ch"),
+            dict(repository="../other"),
+            dict(repository="a/b"),
+        ):
+            self.assertEqual(
+                h.request("project ensure", dict(self.args, **change))[0], 400
+            )
+        client.assert_not_called()
