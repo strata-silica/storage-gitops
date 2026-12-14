@@ -274,8 +274,7 @@ def verify_release(origin, args):
     return result
 
 
-def execute(op, args):
-    validate(op, args)
+def operator_origin():
     if not os.environ.get("STORAGE_HARBOR_URL"):
         raise InterfaceError(503, "operator_binding_missing")
     origin = os.environ["STORAGE_HARBOR_URL"].rstrip("/")
@@ -290,8 +289,11 @@ def execute(op, args):
         or url.fragment
     ):
         raise ValueError("operator HTTPS origin required")
-    if op == "access verify":
-        return verify_release(origin, args)
+    return origin
+
+
+def operator_client():
+    origin = operator_origin()
     if not os.environ.get("STORAGE_HARBOR_USER") or not os.environ.get(
         "STORAGE_HARBOR_PASSWORD"
     ):
@@ -315,6 +317,133 @@ def execute(op, args):
         if code not in (200, 201, 204):
             raise InterfaceError(code, "harbor_" + str(code))
         return json.loads(raw) if raw.strip() else {}
+
+    return origin, call
+
+
+def cleanup(argv):
+    """Local-only: reviewed operator inventory comes from stdin, never the API."""
+    import hashlib
+    import sys
+
+    parser = argparse.ArgumentParser(prog="storagectl harbor robot cleanup")
+    parser.add_argument("--apply-sha256")
+    opts = parser.parse_args(argv)
+    done = absent = eligible = 0
+    try:
+        raw = sys.stdin.buffer.read(65537)
+        if len(raw) > 65536:
+            raise ValueError()
+        fingerprint = hashlib.sha256(raw).hexdigest()
+        apply = opts.apply_sha256 is not None
+        if apply and opts.apply_sha256 != fingerprint:
+            raise ValueError()
+        plan = json.loads(raw)
+        if set(plan) != {"registry", "project", "owner", "protected", "disabled"}:
+            raise ValueError()
+        project = plan["project"]
+        validate("member list", {"project": project})
+        owner = plan["owner"]
+        if not isinstance(owner, str) or not owner.strip():
+            raise ValueError()
+        keep, batch = plan["protected"], plan["disabled"]
+        for ids in (keep, batch):
+            if (
+                not isinstance(ids, list)
+                or not ids
+                or any(type(i) is not int or i <= 0 for i in ids)
+            ):
+                raise ValueError()
+        if (
+            len(batch) > 100
+            or len(set(batch)) != len(batch)
+            or set(keep).intersection(batch)
+        ):
+            raise ValueError()
+        origin, call = operator_client()
+        if origin != plan["registry"]:
+            raise ValueError()
+        meta = call("GET", "projects/" + project)
+        if (
+            meta["name"] != project
+            or str(meta["metadata"]["public"]).lower() != "false"
+        ):
+            raise ValueError()
+
+        def inspect(i, disabled):
+            row = call("GET", f"robots/{i}")
+            if (
+                row["id"] != i
+                or row["disable"] is not disabled
+                or row["level"] != "project"
+                or row["description"] != owner
+                or not row["permissions"]
+                or any(
+                    p["kind"] != "project" or p["namespace"] != project
+                    for p in row["permissions"]
+                )
+            ):
+                raise ValueError()
+
+        for i in keep:
+            inspect(i, False)
+        candidates = []
+        for i in batch:
+            try:
+                inspect(i, True)
+            except InterfaceError as e:
+                if e.status != 404:
+                    raise
+                absent += 1
+                continue
+            candidates.append(i)
+        eligible = len(candidates)
+        if apply:
+            for i in candidates:
+                inspect(i, True)
+                call("DELETE", f"robots/{i}")
+                try:
+                    call("GET", f"robots/{i}")
+                except InterfaceError as e:
+                    if e.status != 404:
+                        raise
+                    done += 1
+                else:
+                    raise ValueError()
+        print(
+            json.dumps(
+                dict(sha256=fingerprint, eligible=eligible, absent=absent, deleted=done)
+            )
+        )
+        return 0
+    except (
+        InterfaceError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OSError,
+    ) as e:
+        print(
+            json.dumps(
+                dict(
+                    error=e.category
+                    if isinstance(e, InterfaceError)
+                    else "cleanup_check_failed",
+                    verifiedDeleted=done,
+                    absent=absent,
+                )
+            )
+        )
+        return 1
+
+
+def execute(op, args):
+    validate(op, args)
+    if op == "access verify":
+        return verify_release(operator_origin(), args)
+    origin, call = operator_client()
+    url = urlsplit(origin)
 
     def rows(path):
         for page in range(1, 101):
@@ -468,6 +597,8 @@ def request(op, args):
 
 
 def main(argv):
+    if argv[:2] == ["robot", "cleanup"]:
+        return cleanup(argv[2:])
     parser = argparse.ArgumentParser(prog="storagectl harbor")
     groups = parser.add_subparsers(required=True)
     subs = {}
