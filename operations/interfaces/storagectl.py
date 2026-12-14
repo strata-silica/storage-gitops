@@ -250,7 +250,13 @@ def main(argv=None):
         p.add_argument('--accept', default='application/vnd.ceph.api.v1.0+json' if service == 'ceph' else 'application/json')
         p.add_argument('--header-env', action='append', default=[], help='Direct HTTP header from HEADER=ENVIRONMENT_VARIABLE; no credential values in argv')
         p.add_argument('--body-file', help='JSON request file or - for stdin')
-        p.add_argument('method', choices=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'schema'])
+        methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'schema']
+        if service == 'harbor':
+            methods += ['operations', 'describe', 'openapi', 'call']
+            p.add_argument('--param', action='append', default=[], help='Path name=value')
+            p.add_argument('--query', action='append', default=[], help='Query name=value')
+            p.add_argument('--confirm', action='store_true', help='Approve named write operation')
+        p.add_argument('method', choices=methods)
         p.add_argument('path', nargs='?')
     for service in ('rook', 'ceph-cli', 'rclone-cli'):
         p = commands.add_parser(service, help='Use the existing Kubernetes identity and native CLI')
@@ -259,6 +265,15 @@ def main(argv=None):
         p.add_argument('arguments', nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     try:
+        if args.service == 'harbor':
+            if args.method in ('operations', 'describe', 'openapi', 'call'):
+                import harbor_api
+                result = harbor_api.resolve(args)
+                if result is not None:
+                    print(json.dumps(result, ensure_ascii=False))
+                    return 0
+            elif args.param or args.query or args.confirm:
+                raise ValueError('use harbor call with named parameters')
         if getattr(args, 'context', None) and getattr(args, 'header_env', []):
             raise ValueError('--header-env uses direct HTTP transport; native context transport has its own identity')
         if args.service in ('rook', 'ceph-cli', 'rclone-cli'):
