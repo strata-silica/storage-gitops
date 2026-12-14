@@ -9,6 +9,9 @@
 - [Storage operations](https://strata-silica.github.io/storage-gitops/api/console/openapi.json)
 - [Local application grants](https://strata-silica.github.io/storage-gitops/api/app/openapi.json)
 - [Installation](https://github.com/strata-silica/storage-gitops/blob/main/docs/standalone-storage.md)
+- [GitOps apply flow](https://github.com/strata-silica/storage-gitops/blob/main/docs/gitops-apply.md)
+- [GitOps apply 流程](https://github.com/strata-silica/storage-gitops/blob/main/docs/gitops-apply.zh.md)
+- [Discussions](https://github.com/orgs/strata-silica/discussions)
 - [Runtime evidence](https://github.com/strata-silica/storage-gitops/wiki)
 - [Verified releases](https://github.com/strata-silica/storage-gitops/releases)
 
