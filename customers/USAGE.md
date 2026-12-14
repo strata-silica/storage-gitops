@@ -1,5 +1,7 @@
 # Customer installations and opt-in usage
 
+English · [简体中文](USAGE.zh-CN.md)
+
 Storage GitOps runs with customer-owned Kubernetes identity, configuration,
 signing key and OCI artifacts. Neither installation nor reporting requires a
 service-backend deployment. Reporting is off by default and is not a license check.
@@ -51,6 +53,39 @@ The six-hour schedule refreshes usage, not the original delivery time. Remove
 reader RBAC and the OIDC binding to opt out. Freshness expires naturally. Until
 this setup is actually effective, keep reporting off; existing platform-managed
 releases must not be relabeled as a new native installation.
+
+## Add a customer
+
+1. Add the customer to `customers/customers.json` (and `customers/reconcile.json`
+   only when the supplier delivers for them). In the same pull request run
+   `python operations/customers/readme_table.py`; CI fails if either README
+   table differs from the declaration. The new row shows `reporting off` until
+   the customer opts in. Badge URLs are fixed, so later status changes only
+   update Pages and never require a commit.
+2. The customer copies `customers/access/overlays/example` to
+   `customers/access/overlays/<id>`, sets their reporting username, native
+   record namespace/name and (optionally) CephCluster, and applies it with
+   their own administrator identity. The supplier never applies it.
+3. Configure the protected `release-customer-report-<id>` environment as in
+   [Enable reporting](#enable-reporting), then run `customer-usage` once.
+
+## Optional component health
+
+The `customers/access/health` component grants `get` on exactly one
+CephCluster by name. With encrypted `CUSTOMER_CEPHCLUSTER_NAMESPACE` and
+`CUSTOMER_CEPHCLUSTER_NAME` in the reporting environment, `customer-usage`
+first proves `list` and `patch` of CephClusters and `get` of another name are
+denied, then reduces the object in memory to two enums:
+
+| Component | Source | Public values |
+| --- | --- | --- |
+| `rook-ceph` | `status.phase` | `healthy` · `degraded` · `unhealthy` · `unknown` |
+| `ceph` | `status.ceph.health` | `HEALTH_OK` → healthy, `HEALTH_WARN` → degraded, `HEALTH_ERR` → unhealthy |
+
+Capacity, OSD/PG counts, monitors, addresses and health messages never leave
+memory. Component badges for customers without a supplier deployment receipt
+use this report; without it they read `no component report`. Health is
+observation, not functional acceptance.
 
 ## Private API / fixed-command SSH transport
 

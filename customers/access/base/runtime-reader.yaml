@@ -1,0 +1,27 @@
+# Exact native state record only: no list, no other ConfigMaps, no writes.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: strata-storage-runtime-report-reader
+  namespace: OVERLAY-SETS-NAMESPACE
+  labels: {app.kubernetes.io/part-of: strata-storage}
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [OVERLAY-SETS-RECORD]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: strata-storage-runtime-report-reader
+  namespace: OVERLAY-SETS-NAMESPACE
+  labels: {app.kubernetes.io/part-of: strata-storage}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: strata-storage-runtime-report-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: OVERLAY-SETS-READER

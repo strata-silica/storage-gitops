@@ -143,10 +143,10 @@ class PublishedContracts(unittest.TestCase):
         for resource in ['cephblockpoolradosnamespaces','cephfilesystemsubvolumegroups','cephobjectstoreusers','cephrbdmirrors','cephfilesystemmirrors']:
             self.assertTrue(any(resource in path for path in rook['paths']))
     def test_one_readme_row_per_customer_and_conservative_ceph_aggregate(self):
-        data=json.loads((ROOT/'customers/deployments.json').read_text())
-        self.assertIn(readme_table.table(data),(ROOT/'README.md').read_text())
+        data=json.loads((ROOT/'customers/customers.json').read_text());invitations=readme_table.invited()
+        self.assertIn(readme_table.table(data,invitations),(ROOT/'README.md').read_text())
         other=copy.deepcopy(data['customers'][0]);other.update(id='other',name='Other');data['customers'].append(other)
-        rows=readme_table.table(data);self.assertEqual(rows.count('| RE8CH |'),1);self.assertEqual(rows.count('| Other |'),1)
+        rows=readme_table.table(data,invitations);self.assertEqual(rows.count('| RE8CH |'),1);self.assertEqual(rows.count('| Other |'),1)
         self.assertIn('other-ceph-deployment.svg',rows)
         native={'execution':'applied','date':'2026-12-12','health':{'status':'healthy'}}
         value=deployment_receipts.combined_ceph_badge('fixture',{'ceph-csi-drivers':native})

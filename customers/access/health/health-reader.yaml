@@ -1,0 +1,26 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: strata-storage-health-reader
+  namespace: OVERLAY-SETS-CEPH-NAMESPACE
+  labels: {app.kubernetes.io/part-of: strata-storage}
+rules:
+  - apiGroups: [ceph.rook.io]
+    resources: [cephclusters]
+    resourceNames: [OVERLAY-SETS-CEPHCLUSTER]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: strata-storage-health-reader
+  namespace: OVERLAY-SETS-CEPH-NAMESPACE
+  labels: {app.kubernetes.io/part-of: strata-storage}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: strata-storage-health-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: OVERLAY-SETS-READER

@@ -30,6 +30,11 @@ _spec.loader.exec_module(usage_report)
 _runtime_spec = importlib.util.spec_from_file_location("runtime_report", ROOT / "customers/runtime_report.py")
 runtime_report = importlib.util.module_from_spec(_runtime_spec)
 _runtime_spec.loader.exec_module(runtime_report)
+_health_spec = importlib.util.spec_from_file_location("health_report", ROOT / "customers/health_report.py")
+health_report = importlib.util.module_from_spec(_health_spec)
+_health_spec.loader.exec_module(health_report)
+VALIDATORS = {"report.json": usage_report.validate, "runtime.json": runtime_report.validate,
+              "health.json": health_report.validate}
 
 
 # state -> (badge message, shields color)
@@ -140,7 +145,7 @@ def latest_report(customer: dict, token: str | None, member: str = "report.json"
     if member not in archive.namelist():
         return None
     value = json.loads(archive.read(member))
-    report = (runtime_report.validate(value) if member == "runtime.json" else usage_report.validate(value))
+    report = VALIDATORS[member](value)
     if report["customer"] != customer["id"]:
         raise ValueError("usage report belongs to another customer")
     return report, producer["html_url"]
@@ -171,6 +176,25 @@ def runtime_endpoint(name: str, state: str) -> dict:
                       "stale": ("stale", "lightgrey"),
                       "applied": ("native reconcile applied", "brightgreen")}[state]
     return {"schemaVersion": 1, "label": name, "message": message, "color": color, "cacheSeconds": 1800}
+
+
+def component_endpoint(name: str, component: str, health: dict | None, now: dt.datetime,
+                       stale_hours: int) -> dict:
+    """Component badge for a customer without a supplier deployment receipt."""
+    state = (health or {}).get("components", {}).get(component)
+    if not state:
+        message, color = "no component report", "lightgrey"
+    else:
+        observed = dt.datetime.strptime(health["observedHour"], "%Y-%m-%dT%H:00Z").replace(
+            tzinfo=dt.timezone.utc)
+        if now - observed > dt.timedelta(hours=stale_hours + 1):
+            message, color = "stale", "lightgrey"
+        else:
+            message = "health " + state
+            color = {"healthy": "brightgreen", "degraded": "yellow",
+                     "unhealthy": "red"}.get(state, "lightgrey")
+    return {"schemaVersion": 1, "label": f"{name} {component}", "message": message,
+            "color": color, "cacheSeconds": 1800}
 
 
 def _get(path: str, token: str | None) -> dict:
@@ -246,6 +270,25 @@ def render(registry: dict, out: Path, token: str | None, now: dt.datetime) -> di
     sys.path.insert(0, str(Path(__file__).parent))
     from deployment_receipts import render as render_deployments
     render_deployments(out, token)
+    # Every declared customer gets every README badge; supplier receipts win,
+    # otherwise the customer's own read-only health grant, otherwise grey.
+    from readme_table import COMPONENTS, enabled, invited
+    invitations = invited()
+    for customer in registry["customers"]:
+        health = None
+        if "usage" in customer:
+            try:
+                evidence = latest_report(customer, token, "health.json")
+                health = evidence[0] if evidence else None
+            except Exception as error:
+                print(f"::warning::{customer['id']} health: {error}")
+        for _, component, _ in COMPONENTS:
+            path = out / f"{customer['id']}-{component}-deployment.json"
+            if path.exists() or component not in enabled(customer, invitations):
+                continue
+            path.write_text(json.dumps(component_endpoint(
+                customer["name"], component, health, now,
+                customer.get("usage", {}).get("staleAfterHours", 24)), indent=2) + "\n")
     # Local SVGs and Shields endpoints are generated from the same declaration.
     for path in out.glob('*.json'):
         badge = json.loads(path.read_text())
