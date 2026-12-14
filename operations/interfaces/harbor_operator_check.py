@@ -22,12 +22,11 @@ def customer_readiness(get):
         (project.get("metadata") or {}).get("public")
     ).lower() != "false":
         raise RuntimeError("private project not verified")
-    checks = dict(privateProject=True, buildPush=False, pullOnly=False,
+    checks = dict(privateProject=True, tenantBuildPlan=False, buildPush=False, pullOnly=False,
                   expiringWithinDay=False, auditVisible=False, robotEvents=False)
-    project_id = int(project["project_id"])
     now = time.time()
     for page in range(1, 101):
-        rows = get(f"robots?q=level%3Dproject%2Cproject_id%3D{project_id}&page={page}&page_size=100")
+        rows = get(f"robots?page={page}&page_size=100")
         if not isinstance(rows, list):
             raise RuntimeError("invalid project inventory")
         for row in rows:
@@ -37,14 +36,20 @@ def customer_readiness(get):
             if expiry != -1 and expiry <= now:
                 continue
             permissions = row.get("permissions") or []
-            if len(permissions) != 1 or permissions[0].get("namespace") != "re8ch":
+            if not permissions or any(p.get("namespace") != "re8ch" for p in permissions):
                 continue
             if expiry != -1 and expiry <= now + 86400:
                 checks["expiringWithinDay"] = True
-            access = {(a["resource"], a["action"]) for a in permissions[0]["access"]}
+            access = {(a["resource"], a["action"]) for p in permissions for a in p.get("access", [])}
             if ("repository", "pull") in access:
                 if ("repository", "push") in access:
                     checks["buildPush"] = True
+                    if (str(row.get("description") or "").startswith("RE8CH tenant-owned robot for ")
+                            and expiry > now + 86400 and access == {
+                                ("repository", "list"), ("repository", "pull"),
+                                ("repository", "push"), ("artifact", "read"),
+                                ("artifact", "create"), ("scan", "create")}):
+                        checks["tenantBuildPlan"] = True
                 elif access <= {("repository", "pull"), ("repository", "list"),
                                 ("artifact", "read"), ("artifact", "list")}:
                     checks["pullOnly"] = True
@@ -52,7 +57,7 @@ def customer_readiness(get):
             break
     else:
         raise RuntimeError("incomplete project inventory")
-    logs = get("projects/re8ch/logs?page=1&page_size=100")
+    logs = get("audit-logs?q=project_name=re8ch&page=1&page_size=100")
     if not isinstance(logs, list):
         raise RuntimeError("invalid audit response")
     checks["auditVisible"] = bool(logs)
