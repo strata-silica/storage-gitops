@@ -1,0 +1,34 @@
+title: "[Q&A] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        安装、升级、GitOps apply 和恢复相关的问题。不要粘贴凭据、内部地址、租户数据或原始日志。
+        Questions about install, upgrade, GitOps apply and recovery. Do not paste credentials, internal endpoints, tenant data or raw logs.
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: storagectl 或 Release tag，例如 v1.4.0
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: 组件 / Component
+      options: [Rook, Ceph (CSI + storage), Harbor, Rclone CSI, Runtime Anatomy, storagectl, 其他 / Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: path
+    attributes:
+      label: 交付路径 / Delivery path
+      options: [customer-reconcile（受邀客户）, storage.py standalone（独立客户）, 仅下载 / download only]
+  - type: textarea
+    id: question
+    attributes:
+      label: 问题 / Question
+      description: 期望结果、实际结果，以及相关 workflow run 链接
+    validations:
+      required: true
