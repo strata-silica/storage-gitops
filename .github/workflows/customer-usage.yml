@@ -104,6 +104,32 @@ jobs:
                   json.dump(value, handle, sort_keys=True)
           PYREPORT
           { echo '```json'; cat "$RUNNER_TEMP/usage/report.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Reduce the one granted CephCluster to component health (optional)
+        if: matrix.transport != 'ssh'
+        env:
+          CUSTOMER: ${{ matrix.id }}
+          CUSTOMER_CEPHCLUSTER_NAMESPACE: '${{ secrets.CUSTOMER_CEPHCLUSTER_NAMESPACE }}'
+          CUSTOMER_CEPHCLUSTER_NAME: '${{ secrets.CUSTOMER_CEPHCLUSTER_NAME }}'
+        run: |
+          set -euo pipefail
+          if [[ -z "$CUSTOMER_CEPHCLUSTER_NAME" ]]; then
+            echo 'Health grant not configured; component badges stay "no component report".'
+            exit 0
+          fi
+          ns="$CUSTOMER_CEPHCLUSTER_NAMESPACE"
+          test "$(kubectl auth can-i get "cephclusters.ceph.rook.io/$CUSTOMER_CEPHCLUSTER_NAME" -n "$ns")" = yes
+          for denied in "list cephclusters.ceph.rook.io -n $ns" "patch cephclusters.ceph.rook.io/$CUSTOMER_CEPHCLUSTER_NAME -n $ns" "get cephclusters.ceph.rook.io/unrelated-health-probe -n $ns"; do
+            read -r -a request <<<"$denied"; test "$(kubectl auth can-i "${request[@]}")" = no
+          done
+          python3 - <<'PYHEALTH'
+          import json, os, sys
+          sys.path.insert(0, 'customers')
+          import health_report
+          value = health_report.collect(os.environ['CUSTOMER'], os.environ['CUSTOMER_CEPHCLUSTER_NAMESPACE'], os.environ['CUSTOMER_CEPHCLUSTER_NAME'])
+          with open(os.environ['RUNNER_TEMP'] + '/usage/health.json', 'w') as handle:
+              json.dump(value, handle, sort_keys=True)
+          PYHEALTH
+          { echo '```json'; cat "$RUNNER_TEMP/usage/health.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Read customer-owned fixed-command SSH report
         if: matrix.transport == 'ssh'
         env:

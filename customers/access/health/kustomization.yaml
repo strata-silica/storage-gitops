@@ -1,0 +1,5 @@
+# Optional component: coarse Rook/Ceph health from exactly one CephCluster.
+# Only status.phase and status.ceph.health are reduced, to an enum, in memory.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources: [health-reader.yaml]

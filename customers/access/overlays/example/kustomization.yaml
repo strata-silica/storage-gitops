@@ -1,0 +1,45 @@
+# Copy to overlays/<customer-id>/ and replace every value below.
+# READER is the username the customer's API server maps from this repository's
+# GitHub OIDC subject for environment release-customer-report-<customer-id>.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../base]
+components: [../../health]
+patches:
+  - target: {kind: ClusterRoleBinding, name: strata-storage-usage-reader}
+    patch: |-
+      - op: replace
+        path: /subjects/0/name
+        value: strata-storage-customer-report:example
+  - target: {kind: Role, name: strata-storage-runtime-report-reader}
+    patch: |-
+      - op: replace
+        path: /metadata/namespace
+        value: storage-system
+      - op: replace
+        path: /rules/0/resourceNames
+        value: [storage-state-example]
+  - target: {kind: RoleBinding, name: strata-storage-runtime-report-reader}
+    patch: |-
+      - op: replace
+        path: /metadata/namespace
+        value: storage-system
+      - op: replace
+        path: /subjects/0/name
+        value: strata-storage-customer-report:example
+  - target: {kind: Role, name: strata-storage-health-reader}
+    patch: |-
+      - op: replace
+        path: /metadata/namespace
+        value: rook-ceph
+      - op: replace
+        path: /rules/0/resourceNames
+        value: [rook-ceph]
+  - target: {kind: RoleBinding, name: strata-storage-health-reader}
+    patch: |-
+      - op: replace
+        path: /metadata/namespace
+        value: rook-ceph
+      - op: replace
+        path: /subjects/0/name
+        value: strata-storage-customer-report:example

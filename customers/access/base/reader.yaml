@@ -1,0 +1,32 @@
+# Opt-in status read (the passive "livehook"). The customer's cluster admin
+# applies it once with `kubectl apply -k customers/access/overlays/<id>`; the
+# supplier never applies it. Delete these objects to opt out.
+# It grants only the dedicated reporting identity coarse node/version reads.
+# Delivery identities keep their own grants and are never reused here.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: strata-storage-usage-reader
+  labels: {app.kubernetes.io/part-of: strata-storage}
+  annotations:
+    storage.strata-silica.com/usage-disclosure: https://github.com/strata-silica/storage-gitops/blob/main/customers/USAGE.md
+rules:
+  - apiGroups: ['']
+    resources: [nodes]
+    verbs: [list]
+  - nonResourceURLs: [/version]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: strata-storage-usage-reader
+  labels: {app.kubernetes.io/part-of: strata-storage}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: strata-storage-usage-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: OVERLAY-SETS-READER
