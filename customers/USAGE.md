@@ -84,7 +84,10 @@ denied, then reduces the object in memory to two enums:
 | `ceph` | `status.ceph.health` | `HEALTH_OK` → healthy, `HEALTH_WARN` → degraded, `HEALTH_ERR` → unhealthy |
 
 Capacity, OSD/PG counts, monitors, addresses and health messages never leave
-memory. Component badges for customers without a supplier deployment receipt
+memory. A supplier-delivered customer declares `usage.scope: health` and grants
+only this component (see `overlays/re8ch`): no node, version or record reads,
+which the workflow proves are denied. A fresh health report then replaces the
+delivery-time health on its supplier receipt badges; the delivery date stays. Component badges for customers without a supplier deployment receipt
 use this report; without it they read `no component report`. Health is
 observation, not functional acceptance.
 

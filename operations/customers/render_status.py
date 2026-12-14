@@ -197,6 +197,15 @@ def component_endpoint(name: str, component: str, health: dict | None, now: dt.d
             "color": color, "cacheSeconds": 1800}
 
 
+def receipt_date(services: dict, component: str) -> str | None:
+    """Delivery date bounding a component badge; Ceph needs both halves."""
+    names = ("ceph-csi-drivers", "rook-ceph-cluster") if component == "ceph" else (component,)
+    receipts = [services.get(name) for name in names]
+    if not all(r and r.get("execution") == "applied" for r in receipts):
+        return None
+    return min(r["date"] for r in receipts)
+
+
 def _get(path: str, token: str | None) -> dict:
     request = urllib.request.Request(API + path, headers={
         "Accept": "application/vnd.github+json",
@@ -232,18 +241,20 @@ def render(registry: dict, out: Path, token: str | None, now: dt.datetime) -> di
         (out / f"{customer['id']}-delivery.json").write_text(
             json.dumps(endpoint(customer["name"] + " legacy delivery", state), indent=2) + "\n")
         runtime, native_evidence_url = None, None
+        # Health-only customers are supplier-delivered: receipts, not a native record.
+        full = "usage" in customer and customer["usage"].get("scope", "full") == "full"
         try:
-            if "usage" in customer:
+            if full:
                 runtime, native_evidence_url = latest_runtime(customer, token)
         except Exception as error:
             print(f"::warning::{customer['id']} runtime: {error}")
-        native_state = runtime_state(runtime, now, customer["usage"]["staleAfterHours"]) if "usage" in customer else "off"
+        native_state = runtime_state(runtime, now, customer["usage"]["staleAfterHours"]) if full else "off"
         (out / f"{customer['id']}.json").write_text(
             json.dumps(runtime_endpoint(customer["name"], native_state), indent=2) + "\n")
         (out / f"{customer['id']}-native.json").write_text(
             json.dumps(runtime_endpoint(customer["name"], native_state), indent=2) + "\n")
         report, usage = None, None
-        if "usage" in customer:
+        if full:
             try:
                 report = latest_usage(customer, token)
             except Exception as error:
@@ -251,7 +262,7 @@ def render(registry: dict, out: Path, token: str | None, now: dt.datetime) -> di
             usage = usage_state(report, now, customer["usage"]["staleAfterHours"])
             (out / f"{customer['id']}-usage.json").write_text(
                 json.dumps(usage_endpoint(customer["name"], report, usage), indent=2) + "\n")
-        if "usage" not in customer:
+        if not full:
             (out / f"{customer['id']}-usage.json").write_text(json.dumps({
                 "schemaVersion": 1, "label": customer['name']+" usage",
                 "message": "reporting off", "color": "lightgrey", "cacheSeconds": 1800}, indent=2)+"\n")
@@ -273,6 +284,7 @@ def render(registry: dict, out: Path, token: str | None, now: dt.datetime) -> di
     # Every declared customer gets every README badge; supplier receipts win,
     # otherwise the customer's own read-only health grant, otherwise grey.
     from readme_table import COMPONENTS, enabled, invited
+    import deployment_receipts
     invitations = invited()
     for customer in registry["customers"]:
         health = None
@@ -282,13 +294,26 @@ def render(registry: dict, out: Path, token: str | None, now: dt.datetime) -> di
                 health = evidence[0] if evidence else None
             except Exception as error:
                 print(f"::warning::{customer['id']} health: {error}")
+        stale_hours = customer.get("usage", {}).get("staleAfterHours", 24)
+        receipts = next((c["services"] for c in json.loads((out / "deployments.json").read_text())["customers"]
+                         if c["id"] == customer["id"]), {})
         for _, component, _ in COMPONENTS:
             path = out / f"{customer['id']}-{component}-deployment.json"
-            if path.exists() or component not in enabled(customer, invitations):
+            if component not in enabled(customer, invitations):
+                continue
+            if path.exists():
+                fresh = component_endpoint(customer["name"], component, health, now, stale_hours)
+                dated = receipt_date(receipts, component)
+                if fresh["message"].startswith("health ") and dated:
+                    # A fresh customer-side observation replaces the dated
+                    # delivery-time health; the delivery date itself is kept.
+                    path.write_text(json.dumps(deployment_receipts.badge(
+                        customer["name"], component,
+                        {"date": dated, "health": {"status": health["components"][component]}}),
+                        indent=2) + "\n")
                 continue
             path.write_text(json.dumps(component_endpoint(
-                customer["name"], component, health, now,
-                customer.get("usage", {}).get("staleAfterHours", 24)), indent=2) + "\n")
+                customer["name"], component, health, now, stale_hours), indent=2) + "\n")
     # Local SVGs and Shields endpoints are generated from the same declaration.
     for path in out.glob('*.json'):
         badge = json.loads(path.read_text())

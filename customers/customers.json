@@ -18,6 +18,13 @@
         "branch": "main",
         "deliveryJobPrefix": "infra",
         "staleAfterHours": 36
+      },
+      "usage": {
+        "cluster": "re8ch",
+        "environment": "release-customer-report-re8ch",
+        "audience": "https://kube-api.re8ch.com/release-customer-report-re8ch-storage",
+        "scope": "health",
+        "staleAfterHours": 24
       }
     },
     {

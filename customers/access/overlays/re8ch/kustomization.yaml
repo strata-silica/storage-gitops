@@ -1,0 +1,24 @@
+# RE8CH is supplier-delivered (deployment receipts come from the reviewed SSA
+# workflows), so it grants only coarse Rook/Ceph health: get on one CephCluster.
+# No node, version, ConfigMap or Secret reads. The username is mapped from this
+# repository's customer-usage.yml OIDC token by the RE8CH API server.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+components: [../../health]
+patches:
+  - target: {kind: Role, name: strata-storage-health-reader}
+    patch: |-
+      - op: replace
+        path: /metadata/namespace
+        value: rook-ceph
+      - op: replace
+        path: /rules/0/resourceNames
+        value: [rook-ceph]
+  - target: {kind: RoleBinding, name: strata-storage-health-reader}
+    patch: |-
+      - op: replace
+        path: /metadata/namespace
+        value: rook-ceph
+      - op: replace
+        path: /subjects/0/name
+        value: strata-storage-customer-report:re8ch
