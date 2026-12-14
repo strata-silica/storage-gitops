@@ -232,3 +232,24 @@ Preview only reads state. After review, repeat with the same bytes and
 during cleanup because the final read and delete are separate Harbor requests.
 The command stops at drift or an ambiguous response. Re-preview after any
 interruption. Missing IDs are counted separately from verified deletions.
+
+### Direct Harbor API
+
+Use a customer's HTTPS origin with its native Harbor identity. The exported
+OpenAPI 2.0 JSON contains the API description and server address only.
+Import it in an API client and configure the caller there. The bundled
+operation catalog describes the pinned schema. The server version, project
+membership and configured authentication mode determine availability.
+
+    storagectl harbor openapi --url https://registry.example.org > harbor.json
+    storagectl harbor operations repository
+    storagectl harbor describe listProjects
+    storagectl harbor call getHealth --url https://registry.example.org
+    storagectl harbor call listProjects --url https://registry.example.org --query page=1 --user-env HARBOR_USER --password-env HARBOR_PASSWORD
+    storagectl harbor call getRepository --url https://registry.example.org --param project_name=demo --param repository_name=team/app --user-env HARBOR_USER --password-env HARBOR_PASSWORD
+
+Supply raw path values. Use repeated --query for distinct query keys,
+--header-env for native headers, and --body-file - for JSON from stdin.
+Named writes require --confirm. Create and rotate robots with the private
+delivery commands above. Treat authenticated responses as private. Registry
+manifest and layer transfers use the OCI client and its own login.
