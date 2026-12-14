@@ -167,3 +167,68 @@ pull, integrity or Kubernetes node download health.
 ## Interactive standard and advanced use
 
 See [Storage API standard and advanced use](storage-api.md) for Scalar, complete native provider coverage, local console, Rclone workflows and supplier-owned customer reconcile.
+
+## Harbor runtime administration
+
+Install the operator client once. Start `storagectl console` for authenticated
+loopback Scalar or use `storagectl harbor` directly. Both use the same runtime
+implementation. Account and membership changes call Harbor directly. They do
+not dispatch GitHub Actions, write Git or update Kubernetes desired state.
+
+Inject STORAGE_HARBOR_URL (an HTTPS origin), STORAGE_HARBOR_USER and
+STORAGE_HARBOR_PASSWORD into the trusted operator process through its managed
+credential service. Never expose them to the browser or to a consumer.
+The normal native provider bridge keeps its separate caller identity.
+Harbor's authentication mode controls whether local user creation is allowed.
+Use project membership for existing OIDC users.
+
+The operator sets STORAGE_HARBOR_SINKS outside Git. Each alias maps to
+`registry` (exact HTTPS origin), `project`, `plan` (pull, build-push or account)
+and `directory` (dedicated absolute, non-symlink, owner-only directory outside
+any checkout). Account destinations use an empty project. Credential delivery
+atomically writes a mode 0600 Docker config.json or account.json. A Docker
+configuration contains reversible credential material. Use a private runtime
+mount or a credential manager import directory and never archive it.
+A pull sink used for verification also specifies the allowed `repository` and `signer`, the exact GitHub
+Actions workflow certificate identity ending in @refs/heads/main.
+
+    storagectl harbor project list
+    storagectl harbor account list
+    storagectl harbor member list --project example
+    storagectl harbor robot list --project example --page 1
+    storagectl harbor robot create --project example --name reader --plan pull --days 30 --sink runtime
+    storagectl harbor access audit --project example --page 1
+
+Use `storagectl harbor robot --help` for rotation, disabling, enabling and
+deletion. Rotation changes the provider credential before local delivery.
+After an ambiguous failure, inspect the provider and destination before any
+retry. Creating a new robot never overwrites an existing delivery file.
+A project push credential authorizes the project. Never hand it to a consumer
+requiring one-workflow, one-repository or one-digest scope.
+
+Run `storagectl harbor access verify --project PROJECT --repository REPOSITORY
+--digest DIGEST --sink runtime` after publication. A private artifact must
+return its exact manifest with the pull identity. The same identity must be
+denied an upload initiation. Cosign verifies the configured signer and crane
+downloads the Linux amd64 image into temporary storage. Results are stored
+in HOT CHECK history. This check does not change the running workload or
+establish CRI admission on another machine.
+
+The corresponding POST operations live under `/v1/harbor/access/` in the
+console OpenAPI document. No request accepts a raw credential, destination
+path or administrative origin.
+
+### Disabled robot cleanup
+
+Use the operator CLI locally. Keep the reviewed JSON batch outside Git and
+send it on stdin to `storagectl harbor robot cleanup`. Supply the HTTPS
+`registry`, private `project`, exact robot description in `owner`, a nonempty
+`protected` array of active binding IDs for this owner and a `disabled` array
+of up to 100 distinct IDs. Exclude all referenced and suspended IDs and check
+consumer inventory and audit retention before preparing each batch.
+
+Preview only reads state. After review, repeat with the same bytes and
+`--apply-sha256` followed by the preview checksum. Pause competing writers
+during cleanup because the final read and delete are separate Harbor requests.
+The command stops at drift or an ambiguous response. Re-preview after any
+interruption. Missing IDs are counted separately from verified deletions.

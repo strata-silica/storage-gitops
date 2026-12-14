@@ -181,7 +181,7 @@ def check(root, tag, previous, expected):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--version", required=True)
-    p.add_argument("--previous", default="v1.3.1")
+    p.add_argument("--previous", default="v1.4.0")
     p.add_argument("--revision")
     a = p.parse_args()
     with tempfile.TemporaryDirectory() as d:
