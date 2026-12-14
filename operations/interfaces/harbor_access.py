@@ -11,6 +11,7 @@ import stat
 import tempfile
 from urllib.parse import urlsplit
 import threading
+from uuid import UUID
 
 from console import exchange, InterfaceError
 
@@ -438,7 +439,54 @@ def cleanup(argv):
         return 1
 
 
+def ensure_repository(binding, repository):
+    """Trusted provider CLI only. A shared model ID is not a consumer binding."""
+    uid = UUID(binding)
+    if (
+        not uid.int
+        or str(uid) != binding
+        or not re.fullmatch(r"[a-z0-9]+(?:[._-][a-z0-9]+)*", repository)
+        or len(repository) > 63
+    ):
+        raise ValueError("invalid binding or repository")
+    project = "binding-" + uid.hex
+    _, call = operator_client()
+    user = call("GET", "users/current")
+    owner = user.get("user_id")
+    if user.get("sysadmin_flag") is not True or type(owner) is not int or owner <= 0:
+        raise InterfaceError(403, "provider_admin_required")
+    path = "projects/" + project
+    try:
+        row = call("GET", path)
+    except InterfaceError as exc:
+        if exc.status != 404:
+            raise
+        try:
+            call(
+                "POST",
+                "projects",
+                {"project_name": project, "metadata": {"public": "false"}},
+            )
+        except InterfaceError as conflict:
+            if conflict.status != 409:
+                raise
+        row = call("GET", path)
+    if (
+        row.get("name") != project
+        or type(row.get("owner_id")) is not int
+        or row["owner_id"] != owner
+        or row.get("deleted")
+        or row.get("registry_id")
+        or str((row.get("metadata") or {}).get("public")).lower() != "false"
+    ):
+        raise InterfaceError(409, "private_project_mismatch")
+    # Harbor materializes the repository on the first manifest push.
+    return {"project": project, "repository": repository, "private": True}
+
+
 def execute(op, args):
+    if op == "project ensure":
+        return ensure_repository(**args)
     validate(op, args)
     if op == "access verify":
         return verify_release(operator_origin(), args)
@@ -602,7 +650,8 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="storagectl harbor")
     groups = parser.add_subparsers(required=True)
     subs = {}
-    for op, keys in OPS.items():
+    # Do not register provider credentials or provisioning on the HTTP console.
+    for op, keys in {**OPS, "project ensure": "binding repository"}.items():
         group, action = op.split()
         if group not in subs:
             subs[group] = groups.add_parser(group).add_subparsers(required=True)
