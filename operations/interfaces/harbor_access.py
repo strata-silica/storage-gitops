@@ -69,7 +69,10 @@ def validate(op, args):
         elif (
             not isinstance(v, str)
             or not re.fullmatch(
-                r"[^\s@]+@[^\s@]+" if k == "email" else r"[a-z0-9][a-z0-9_.-]{0,62}", v
+                r"[^\s@]{1,64}@[^\s@]{1,189}"
+                if k == "email"
+                else r"[a-z0-9][a-z0-9_.-]{0,62}",
+                v,
             )
             or ".." in v
         ):
@@ -139,6 +142,9 @@ def verify_release(origin, args):
     result = {"passed": False, "phase": "pull-binding", "cleanup": "verified"}
     try:
         path = destination(args["sink"], origin, project, "pull")
+        binding = json.loads(os.environ["STORAGE_HARBOR_SINKS"])[args["sink"]]
+        if binding["repository"] != repository:
+            raise ValueError("repository outside delivery scope")
         cfg = path / "config.json"
         if cfg.is_symlink() or not cfg.is_file() or cfg.stat().st_mode & 0o077:
             raise ValueError("invalid pull destination")
@@ -184,7 +190,8 @@ def verify_release(origin, args):
         )
         if code != 200 or "sha256:" + hashlib.sha256(raw).hexdigest() != digest:
             raise ValueError()
-        result["digest"] = digest
+        verified_digest = "sha256:" + hashlib.sha256(raw).hexdigest()
+        result["digest"] = verified_digest
         result["phase"] = "deny-push"
         code, h, _ = exchange(origin, base + "/blobs/uploads/", "POST", b"", headers)
         if code == 202:
@@ -200,7 +207,7 @@ def verify_release(origin, args):
             raise ValueError()
         result["denied"] = code
         result["phase"] = "signature"
-        signer = json.loads(os.environ["STORAGE_HARBOR_SINKS"])[args["sink"]]["signer"]
+        signer = binding["signer"]
         if not re.fullmatch(
             r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/\.github/workflows/[A-Za-z0-9_.-]+@refs/heads/main",
             signer,
@@ -208,7 +215,15 @@ def verify_release(origin, args):
             raise ValueError()
         with tempfile.TemporaryDirectory() as tmp:
             env = {"PATH": os.environ["PATH"], "HOME": tmp, "DOCKER_CONFIG": str(path)}
-            image = host + "/" + ref + "@" + digest
+            image = (
+                host
+                + "/"
+                + binding["project"]
+                + "/"
+                + binding["repository"]
+                + "@"
+                + verified_digest
+            )
             for phase, cmd in [
                 (
                     "signature",

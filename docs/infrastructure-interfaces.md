@@ -189,7 +189,7 @@ any checkout). Account destinations use an empty project. Credential delivery
 atomically writes a mode 0600 Docker config.json or account.json. A Docker
 configuration contains reversible credential material. Use a private runtime
 mount or a credential manager import directory and never archive it.
-A pull sink used for verification also specifies `signer`, the exact GitHub
+A pull sink used for verification also specifies the allowed `repository` and `signer`, the exact GitHub
 Actions workflow certificate identity ending in @refs/heads/main.
 
     storagectl harbor project list
