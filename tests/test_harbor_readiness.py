@@ -16,11 +16,15 @@ class Readiness(unittest.TestCase):
         rows = [robot("other", ["pull", "push"]), robot("re8ch", ["pull", "push"], 1),
                 robot("re8ch", ["pull"])]
         data = {"projects/re8ch": dict(name="re8ch", project_id=7, metadata=dict(public="false")),
-                "robots?q=level%3Dproject%2Cproject_id%3D7&page=1&page_size=100": rows,
-                "projects/re8ch/logs?page=1&page_size=100": []}
+                "robots?page=1&page_size=100": rows,
+                "audit-logs?q=project_name=re8ch&page=1&page_size=100": []}
         result = customer_readiness(data.__getitem__)
         self.assertTrue(result["pullOnly"])
         self.assertFalse(result["buildPush"])
+        rows.append(robot("re8ch", ["pull", "push"]))
+        result = customer_readiness(data.__getitem__)
+        self.assertTrue(result["buildPush"])
+        self.assertFalse(result["tenantBuildPlan"])
         data["projects/re8ch"]["metadata"]["public"] = "true"
         with self.assertRaises(RuntimeError):
             customer_readiness(data.__getitem__)
