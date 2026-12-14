@@ -100,3 +100,64 @@ class Access(unittest.TestCase):
             ]["schema"]
             self.assertEqual(set(args.split()), set(body["properties"]))
             self.assertFalse(body["additionalProperties"])
+
+    def test_cleanup_preview_apply_and_drift(self):
+        import io
+        import hashlib
+        from contextlib import redirect_stdout
+
+        origin = "https://registry.example.org"
+        plan = dict(
+            registry=origin, project="demo", owner="owner", protected=[1], disabled=[2]
+        )
+
+        def run(plan, mode):
+            raw = json.dumps(plan).encode()
+            args = ["robot", "cleanup"]
+            if mode:
+                args += ["--apply-sha256", hashlib.sha256(raw).hexdigest()]
+            out = io.StringIO()
+            with (
+                patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(raw))),
+                redirect_stdout(out),
+            ):
+                code = h.main(args)
+            return code, json.loads(out.getvalue())
+
+        project = dict(name="demo", metadata=dict(public=False))
+        active = dict(
+            id=1,
+            description="owner",
+            disable=False,
+            level="project",
+            permissions=[dict(kind="project", namespace="demo")],
+        )
+        old = dict(active, id=2, disable=True)
+        with patch.object(h, "operator_client") as client:
+            call = client.return_value = (origin, unittest.mock.Mock())
+            api = call[1]
+            api.side_effect = [project, active, old]
+            self.assertEqual(run(plan, False)[1]["eligible"], 1)
+            self.assertTrue(all(c.args[0] == "GET" for c in api.call_args_list))
+            for drift in (
+                dict(old, disable=False),
+                dict(old, description="foreign"),
+                dict(old, id=3),
+                dict(old, permissions=[]),
+            ):
+                api.side_effect = [project, active, old, drift]
+                self.assertEqual(run(plan, True)[0], 1)
+            self.assertEqual(run(dict(plan, disabled=[1]), True)[0], 1)
+            self.assertTrue(all(c.args[0] == "GET" for c in api.call_args_list))
+            api.side_effect = [
+                project,
+                active,
+                old,
+                old,
+                {},
+                h.InterfaceError(404, "gone"),
+            ]
+            self.assertEqual(run(plan, True)[1]["deleted"], 1)
+            self.assertEqual(api.call_args_list[-2].args, ("DELETE", "robots/2"))
+            api.side_effect = [project, active, h.InterfaceError(404, "gone")]
+            self.assertEqual(run(plan, True)[1]["absent"], 1)

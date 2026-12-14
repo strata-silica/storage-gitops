@@ -217,3 +217,18 @@ establish CRI admission on another machine.
 The corresponding POST operations live under `/v1/harbor/access/` in the
 console OpenAPI document. No request accepts a raw credential, destination
 path or administrative origin.
+
+### Disabled robot cleanup
+
+Use the operator CLI locally. Keep the reviewed JSON batch outside Git and
+send it on stdin to `storagectl harbor robot cleanup`. Supply the HTTPS
+`registry`, private `project`, exact robot description in `owner`, a nonempty
+`protected` array of active binding IDs for this owner and a `disabled` array
+of up to 100 distinct IDs. Exclude all referenced and suspended IDs and check
+consumer inventory and audit retention before preparing each batch.
+
+Preview only reads state. After review, repeat with the same bytes and
+`--apply-sha256` followed by the preview checksum. Pause competing writers
+during cleanup because the final read and delete are separate Harbor requests.
+The command stops at drift or an ambiguous response. Re-preview after any
+interruption. Missing IDs are counted separately from verified deletions.
