@@ -147,6 +147,36 @@ def repair_build(request, configured):
         raise RuntimeError("robot identity or expiry changed")
 
 
+SERVICE_SCOPES = {
+    "issue-pull": ("image", "re8ch-tenant-pull-v1", [("repository", "pull")]),
+    "issue-observer": ("re8ch", "re8ch-provider-read-v1",
+                       [("project", "read"), ("quota", "read"), ("robot", "read")]),
+}
+
+
+def issue_service(request, mode, password):
+    project, name, pairs = SERVICE_SCOPES[mode]
+    if not re.fullmatch("[A-Za-z0-9]{32}", password):
+        raise RuntimeError("missing staged service credential")
+    if request("GET", "projects/" + project, 200).get("name") != project:
+        raise RuntimeError("project mismatch")
+    access = [dict(resource=r, action=a, effect="allow") for r, a in pairs]
+    robot = request("POST", "robots", 201, dict(
+        name=name, level="project", duration=90,
+        permissions=[dict(kind="project", namespace=project, access=access)]))
+    if not robot["name"].endswith(project + "+" + name) or type(robot["id"]) is not int:
+        raise RuntimeError("unexpected service robot")
+    path = "robots/" + str(robot["id"])
+    # Only a fresh POST result may receive the staged secret. Never adopt by name.
+    try:
+        request("PATCH", path, 200, dict(secret=password))
+    except RuntimeError:
+        request("DELETE", path, 200)
+        raise
+    print(json.dumps(dict(project=project, robotId=robot["id"], login=robot["name"],
+                          durationDays=90, consumerVerified=False)))
+
+
 def operator_check():
     binding = os.environ.pop("OPERATOR_BINDING", "")
     if not binding:
@@ -189,6 +219,9 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode in SERVICE_SCOPES:
+        issue_service(request, mode, os.environ.pop("NEW_BINDING", ""))
+        return
     if mode == "repair-re8ch-build":
         repair_build(request, os.environ.get("EXPECTED_ROBOT_ID"))
         mode = "readiness"
