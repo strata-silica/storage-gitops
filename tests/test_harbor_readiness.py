@@ -117,3 +117,14 @@ class Readiness(unittest.TestCase):
             return dict(name="re8ch", id=8)
         with self.assertRaises(RuntimeError):
             issue_service(request, "issue-observer", "a" * 32)
+
+    def test_sbom_requires_digest_and_reuses_complete_native_report(self):
+        from harbor_operator_check import generate_sbom
+        digest = "sha256:" + "a"*64
+        def request(method, path, status):
+            self.assertEqual(method, "GET")
+            return dict(digest=digest, sbom_overview=dict(scan_status="Success", sbom_digest="sha256:"+"b"*64))
+        generate_sbom(request, digest)
+        for wrong in ("latest", "../", "sha256:"+"c"*64):
+            with self.assertRaises(RuntimeError):
+                generate_sbom(request, wrong)
