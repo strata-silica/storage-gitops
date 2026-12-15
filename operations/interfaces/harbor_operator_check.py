@@ -118,6 +118,35 @@ def customer_readiness(get, expected_robot=None):
     return checks
 
 
+def repair_build(request, configured):
+    if configured != "216021":
+        raise RuntimeError("unapproved robot")
+    project = request("GET", "projects/re8ch", 200)
+    if project.get("name") != "re8ch" or (project.get("metadata") or {}).get("public") not in ("false", False):
+        raise RuntimeError("private project required")
+    path = "robots/" + configured
+    row = request("GET", path, 200)
+    evidence = scope_evidence(row, int(configured), time.time())
+    if (not all(evidence.get(k) for k in ("exactProjectRobot", "privateScopeMatched", "enabled",
+                                        "finiteExpiry", "validBeyondDay"))
+            or row.get("description") != "RE8CH tenant-owned robot for 53164f9c-b019-4dde-84fa-85eafde6a42f"
+            or not row.get("name") or evidence["duplicateCount"] or evidence["unexpectedCount"]
+            or any(a.get("effect", "") not in ("allow", "") for a in row["permissions"][0]["access"])):
+        raise RuntimeError("robot binding or policy mismatch")
+    missing = evidence["missingRules"]
+    if not missing:
+        return
+    if missing != ["accessory:list", "artifact-addition:read", "artifact:list", "project:read"]:
+        raise RuntimeError("not the legacy build grant")
+    body = {k: row[k] for k in ("name", "level", "description", "disable")}
+    body["permissions"] = [dict(kind="project", namespace="re8ch", access=[
+        dict(resource=r, action=a, effect="allow") for r, a in sorted(BUILD_ACCESS)])]
+    request("PUT", path, 200, body)
+    after = request("GET", path, 200)
+    if any(row[k] != after.get(k) for k in ("name", "description", "expires_at", "id", "disable", "level")):
+        raise RuntimeError("robot identity or expiry changed")
+
+
 def operator_check():
     binding = os.environ.pop("OPERATOR_BINDING", "")
     if not binding:
@@ -160,6 +189,9 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "repair-re8ch-build":
+        repair_build(request, os.environ.get("EXPECTED_ROBOT_ID"))
+        mode = "readiness"
     if mode == "readiness":
         configured = os.environ.get("EXPECTED_ROBOT_ID", "")
         if configured and not re.fullmatch("[1-9][0-9]{0,15}", configured):

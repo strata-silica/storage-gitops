@@ -8,7 +8,7 @@ on:
         default: ''
       mode:
         type: choice
-        options: [readiness, probe]
+        options: [readiness, probe, repair-re8ch-build]
         default: readiness
         required: true
 permissions: {contents: read}
