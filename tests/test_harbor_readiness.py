@@ -39,8 +39,14 @@ class Readiness(unittest.TestCase):
         self.assertNotIn("artifactList", customer_readiness(responses.__getitem__, 7))
         row["id"] = 7
         self.assertTrue(customer_readiness(responses.__getitem__, 7)["artifactList"])
-        row["permissions"][0]["access"][0]["effect"] = "deny"
-        self.assertNotIn("artifactList", customer_readiness(responses.__getitem__, 7))
+        entry = row["permissions"][0]["access"][0]
+        del entry["effect"]
+        self.assertTrue(customer_readiness(responses.__getitem__, 7)["artifactList"])
+        entry["effect"] = ""
+        self.assertTrue(customer_readiness(responses.__getitem__, 7)["artifactList"])
+        for effect in ("deny", "unknown", None):
+            entry["effect"] = effect
+            self.assertNotIn("artifactList", customer_readiness(responses.__getitem__, 7))
 
     def test_diagnostics_separate_missing_effect_from_absent_rule(self):
         from harbor_operator_check import scope_evidence

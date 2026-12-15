@@ -44,7 +44,8 @@ def scope_evidence(row, expected_robot, now):
     evidence.update(
         managed=str(row.get("description") or "").startswith("RE8CH tenant-owned robot for "),
         finiteExpiry=type(expiry) is int and expiry > 0,
-        missingEffect=sum(not entry.get("effect") for entry in entries),
+        missingEffect=sum("effect" not in entry for entry in entries),
+        defaultAllow=sum(entry.get("effect", "") == "" for entry in entries),
         denied=sum(entry.get("effect") == "deny" for entry in entries),
         duplicateCount=len(entries)-len(pairs), unexpectedCount=len(pairs-BUILD_ACCESS),
         missingRules=sorted(r + ":" + a for r, a in BUILD_ACCESS-pairs),
@@ -81,7 +82,7 @@ def customer_readiness(get, expected_robot=None):
             permissions = row.get("permissions") or []
             if (len(permissions) != 1 or permissions[0].get("kind") != "project"
                     or permissions[0].get("namespace") != "re8ch"
-                    or any(a.get("effect") != "allow" for a in permissions[0].get("access", []))):
+                    or any(a.get("effect", "") not in ("", "allow") for a in permissions[0].get("access", []))):
                 continue
             if expiry != -1 and expiry <= now + 86400:
                 checks["expiringWithinDay"] = True
