@@ -9,15 +9,15 @@ from harbor_operator_check import customer_readiness
 class Readiness(unittest.TestCase):
     def test_private_and_scoped(self):
         def robot(namespace, actions, expires=-1):
-            return dict(level="project", expires_at=expires, permissions=[
-                dict(namespace=namespace, access=[
-                    dict(resource="repository", action=a) for a in actions])])
+            return dict(level="project", disable=False, expires_at=expires, permissions=[
+                dict(kind="project", namespace=namespace, access=[
+                    dict(resource="repository", action=a,effect="allow") for a in actions])])
 
         rows = [robot("other", ["pull", "push"]), robot("re8ch", ["pull", "push"], 1),
                 robot("re8ch", ["pull"])]
         data = {"projects/re8ch": dict(name="re8ch", project_id=7, metadata=dict(public="false")),
                 "robots?page=1&page_size=100": rows,
-                "audit-logs?q=project_name=re8ch&page=1&page_size=100": []}
+                "projects/re8ch/logs?page=1&page_size=100": []}
         result = customer_readiness(data.__getitem__)
         self.assertTrue(result["pullOnly"])
         self.assertFalse(result["buildPush"])
@@ -28,3 +28,16 @@ class Readiness(unittest.TestCase):
         data["projects/re8ch"]["metadata"]["public"] = "true"
         with self.assertRaises(RuntimeError):
             customer_readiness(data.__getitem__)
+
+    def test_single_robot_does_not_borrow_a_neighbor_grant(self):
+        row = dict(id=8, level="project", disable=False, expires_at=4102444800,
+                   description="RE8CH tenant-owned robot for fixture", permissions=[
+                       dict(kind="project", namespace="re8ch", access=[
+                           dict(resource="artifact", action="list", effect="allow")])])
+        responses = {"projects/re8ch": dict(name="re8ch", metadata=dict(public=False)),
+                     "robots/7": row, "projects/re8ch/logs?page=1&page_size=100": []}
+        self.assertNotIn("artifactList", customer_readiness(responses.__getitem__, 7))
+        row["id"] = 7
+        self.assertTrue(customer_readiness(responses.__getitem__, 7)["artifactList"])
+        row["permissions"][0]["access"][0]["effect"] = "deny"
+        self.assertNotIn("artifactList", customer_readiness(responses.__getitem__, 7))

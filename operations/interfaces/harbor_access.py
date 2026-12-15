@@ -11,9 +11,11 @@ import stat
 import tempfile
 from urllib.parse import urlsplit
 import threading
+import sys
 from uuid import UUID
 
 from console import exchange, InterfaceError
+from harbor_identity import inspect_identity, REGISTRY, HUB
 
 ROLES = {
     "guest": 3,
@@ -48,10 +50,19 @@ LOCK = threading.Lock()
 
 
 def scopes(plan):
-    actions = ["pull", "list"]
+    access = [("repository", "pull"), ("repository", "list")]
     if plan == "build-push":
-        actions.append("push")
-    return [{"resource": "repository", "action": a} for a in actions]
+        access.extend(
+            [
+                ("repository", "push"),
+                ("artifact", "list"),
+                ("artifact", "read"),
+                ("artifact-addition", "read"),
+                ("accessory", "list"),
+                ("project", "read"),
+            ]
+        )
+    return [dict(resource=r, action=a, effect="allow") for r, a in access]
 
 
 def validate(op, args):
@@ -295,13 +306,18 @@ def operator_origin():
 
 def operator_client():
     origin = operator_origin()
-    if not os.environ.get("STORAGE_HARBOR_USER") or not os.environ.get(
-        "STORAGE_HARBOR_PASSWORD"
-    ):
-        raise InterfaceError(503, "operator_binding_missing")
-    auth = (
-        os.environ["STORAGE_HARBOR_USER"] + ":" + os.environ["STORAGE_HARBOR_PASSWORD"]
-    )
+    caller = os.environ.get("STORAGE_HARBOR_CALLER", "operator")
+    if caller == "personal":
+        if origin != REGISTRY:
+            raise InterfaceError(403, "personal_registry_mismatch")
+        username, secret = "HARBOR_PERSONAL_USER", "HARBOR_CLI_SECRET"
+    elif caller == "operator":
+        username, secret = "STORAGE_HARBOR_USER", "STORAGE_HARBOR_PASSWORD"
+    else:
+        raise InterfaceError(400, "unknown_harbor_caller")
+    if not os.environ.get(username) or not os.environ.get(secret):
+        raise InterfaceError(503, caller + "_binding_missing")
+    auth = os.environ[username] + ":" + os.environ[secret]
     headers = {
         "Authorization": "Basic " + base64.b64encode(auth.encode()).decode(),
         "Content-Type": "application/json",
@@ -315,10 +331,32 @@ def operator_client():
             json.dumps(body).encode() if body is not None else None,
             headers,
         )
+        if os.environ.get("STORAGE_HARBOR_TRACE") == "1":
+            print(
+                json.dumps(
+                    dict(
+                        registry=origin,
+                        caller=caller,
+                        method=method,
+                        path=path.split("?")[0],
+                        status=code,
+                    )
+                ),
+                file=sys.stderr,
+            )
         if code not in (200, 201, 204):
             raise InterfaceError(code, "harbor_" + str(code))
         return json.loads(raw) if raw.strip() else {}
 
+    if caller == "personal":
+        current = call("GET", "users/current")
+        if (
+            current.get("username") != os.environ[username]
+            or current.get("sysadmin_flag") is not False
+            or type(current.get("user_id")) is not int
+            or current["user_id"] <= 0
+        ):
+            raise InterfaceError(403, "personal_identity_mismatch")
     return origin, call
 
 
@@ -490,6 +528,13 @@ def execute(op, args):
     validate(op, args)
     if op == "access verify":
         return verify_release(operator_origin(), args)
+    if op in ("account create", "account delete"):
+        origin = operator_origin()
+        code, _, raw = exchange(origin, "/api/v2.0/systeminfo", "GET", None, {})
+        if code != 200:
+            raise InterfaceError(code, "identity_discovery_failed")
+        if json.loads(raw).get("auth_mode") != "db_auth":
+            raise InterfaceError(409, "external_identity_required")
     origin, call = operator_client()
     url = urlsplit(origin)
 
@@ -518,6 +563,12 @@ def execute(op, args):
             "projects",
             {"project_name": project, "metadata": {"public": "false"}},
         )
+        created = call("GET", "projects/" + project)
+        if (
+            created.get("name") != project
+            or str((created.get("metadata") or {}).get("public")).lower() != "false"
+        ):
+            raise InterfaceError(502, "private_project_unconfirmed")
         return {"project": project, "private": True}
     if op == "account list":
         return [fields(x, "user_id username sysadmin_flag") for x in rows("users")]
@@ -561,7 +612,21 @@ def execute(op, args):
                     "member_user": {"user_id": args["user"]},
                 },
             )
-        return {"applied": True}
+        matches = [
+            row
+            for row in rows(members)
+            if (
+                row.get("entity_id") == args["user"] and row.get("entity_type") == "u"
+                if op == "member grant"
+                else row.get("id") == args["id"]
+            )
+        ]
+        if op == "member revoke":
+            if matches:
+                raise InterfaceError(502, "revocation_unconfirmed")
+        elif len(matches) != 1 or matches[0].get("role_id") != ROLES[args["role"]]:
+            raise InterfaceError(502, "membership_unconfirmed")
+        return {"applied": True, "membershipVerified": True}
 
     def scoped(row):
         perms = row.get("permissions") or []
@@ -575,6 +640,41 @@ def execute(op, args):
         )
 
     safe = "name id level disable expires_at permissions"
+
+    def verify_robot(row, robot_id, name):
+        permissions = row.get("permissions") or []
+        if (
+            not scoped(row)
+            or len(permissions) != 1
+            or row.get("id") != robot_id
+            or row.get("name") != name
+            or row.get("disable") is not False
+        ):
+            raise InterfaceError(502, "robot_identity_unconfirmed")
+        entries = permissions[0]["access"]
+        expected = {(a["resource"], a["action"]) for a in scopes(args["plan"])}
+        actual = {(a["resource"], a["action"]) for a in entries}
+        if (
+            len(entries) != len(expected)
+            or expected != actual
+            or any(a.get("effect") != "allow" for a in entries)
+        ):
+            raise InterfaceError(502, "robot_permissions_unconfirmed")
+
+    def verify_secret(name, secret):
+        auth = base64.b64encode(f"{name}:{secret}".encode()).decode()
+        code, _, raw = exchange(
+            origin,
+            "/api/v2.0/" + base + "/repositories?page_size=1",
+            "GET",
+            None,
+            {"Authorization": "Basic " + auth},
+        )
+        if code != 200 or not isinstance(json.loads(raw), list):
+            raise InterfaceError(
+                code if code >= 400 else 502, "robot_login_unconfirmed"
+            )
+
     if op == "robot list":
         meta = call("GET", base)
         if meta.get("name") != project:
@@ -601,31 +701,48 @@ def execute(op, args):
         )
         robot = call("POST", "robots", body)
         deliver(target, url.netloc, robot["name"], robot["secret"])
-        return {**fields(robot, "id name expires_at"), "delivered": True}
+        robot_id = int(robot["id"])
+        verify_robot(call("GET", "robots/" + str(robot_id)), robot_id, robot["name"])
+        verify_secret(robot["name"], robot["secret"])
+        return {
+            **fields(robot, "id name expires_at"),
+            "delivered": True,
+            "repositoryListVerified": True,
+        }
     path = "robots/" + ident
     robot = call("GET", path)
-    if not scoped(robot):
+    if not scoped(robot) or robot.get("id") != args["id"]:
         raise ValueError("wrong project")
     if op == "robot inspect":
         return fields(robot, safe)
     if op == "robot rotate":
-        allowed = {(a["resource"], a["action"]) for a in scopes(args["plan"])}
-        actual = {
-            (a["resource"], a["action"])
-            for p in robot["permissions"]
-            for a in p["access"]
-        }
-        if robot.get("disable") or actual != allowed:
-            raise ValueError("plan mismatch")
+        verify_robot(robot, args["id"], robot["name"])
         value = call("PATCH", path, {})
         deliver(target, url.netloc, robot["name"], value["secret"])
-        return {"rotated": True, "delivered": True}
+        verify_robot(call("GET", path), args["id"], robot["name"])
+        verify_secret(robot["name"], value["secret"])
+        return {"rotated": True, "delivered": True, "repositoryListVerified": True}
     if op == "robot delete":
         call("DELETE", path)
+        try:
+            call("GET", path)
+        except InterfaceError as exc:
+            if exc.status == 404:
+                return {"applied": True, "absent": True}
+            raise
+        raise InterfaceError(502, "robot_deletion_unconfirmed")
     else:
         body = fields(robot, "id name level description duration permissions")
         body["disable"] = op == "robot revoke"
         call("PUT", path, body)
+        observed = call("GET", path)
+        if (
+            not scoped(observed)
+            or observed.get("id") != args["id"]
+            or observed.get("disable") is not body["disable"]
+            or observed.get("name") != robot["name"]
+        ):
+            raise InterfaceError(502, "robot_status_unconfirmed")
     return {"applied": True}
 
 
@@ -637,7 +754,10 @@ def request(op, args):
                 422 if op == "access verify" and not result["passed"] else 200
             ), result
     except InterfaceError as e:
-        return e.status, {"error": e.category, "status": e.status}
+        result = {"error": e.category, "status": e.status}
+        if e.category == "external_identity_required" and operator_origin() == REGISTRY:
+            result.update(login=REGISTRY + "/c/oidc/login", password=HUB)
+        return e.status, result
     except (ValueError, TypeError, KeyError, OSError, AttributeError):
         return 400, {
             "error": "check request, operator binding and destination; inspect state before retry"
@@ -651,7 +771,7 @@ def main(argv):
     groups = parser.add_subparsers(required=True)
     subs = {}
     # Do not register provider credentials or provisioning on the HTTP console.
-    for op, keys in {**OPS, "project ensure": "binding repository"}.items():
+    for op, keys in {**OPS, "account login": "", "project ensure": "binding repository"}.items():
         group, action = op.split()
         if group not in subs:
             subs[group] = groups.add_parser(group).add_subparsers(required=True)
@@ -667,6 +787,10 @@ def main(argv):
                     type=int if key in ("id", "user", "days", "page") else str,
                 )
     args = vars(parser.parse_args(argv))
+    if args["op"] == "account login":
+        result = inspect_identity()
+        print(json.dumps(result))
+        return int(not result["discoveryVerified"])
     status, result = request(args.pop("op"), args)
     print(json.dumps(result))
     return int(status != 200)
