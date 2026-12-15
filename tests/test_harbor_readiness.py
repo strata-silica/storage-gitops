@@ -41,3 +41,19 @@ class Readiness(unittest.TestCase):
         self.assertTrue(customer_readiness(responses.__getitem__, 7)["artifactList"])
         row["permissions"][0]["access"][0]["effect"] = "deny"
         self.assertNotIn("artifactList", customer_readiness(responses.__getitem__, 7))
+
+    def test_diagnostics_separate_missing_effect_from_absent_rule(self):
+        from harbor_operator_check import scope_evidence
+        import json
+        row = dict(id=4, name="sensitive", level="project", disable=False, secret="sensitive",
+                   expires_at=999999, permissions=[dict(namespace="re8ch",kind="project",access=[
+                       dict(resource="repository", action="pull"),
+                       dict(resource="repository", action="push", effect="deny")])])
+        observed = scope_evidence(row, 4, 0)
+        self.assertNotIn("sensitive", json.dumps(observed))
+        self.assertEqual(observed["missingEffect"], 1)
+        self.assertEqual(observed["denied"], 1)
+        self.assertIn("artifact:list", observed["missingRules"])
+        self.assertNotIn("repository:pull", observed["missingRules"])
+        self.assertFalse(observed["explicitlyAllowed"]["repository:push"])
+        self.assertNotIn("explicitlyAllowed", scope_evidence(row, 5, 0))
