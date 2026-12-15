@@ -63,3 +63,32 @@ class Readiness(unittest.TestCase):
         self.assertNotIn("repository:pull", observed["missingRules"])
         self.assertFalse(observed["explicitlyAllowed"]["repository:push"])
         self.assertNotIn("explicitlyAllowed", scope_evidence(row, 5, 0))
+
+    def test_bound_migration_only(self):
+        from harbor_operator_check import BUILD_ACCESS, repair_build
+        old = BUILD_ACCESS - {("accessory","list"), ("artifact-addition","read"),
+                              ("artifact","list"), ("project","read")}
+        row = dict(id=216021, name="fixture", level="project", disable=False, expires_at=4102444800,
+                   description="RE8CH tenant-owned robot for 53164f9c-b019-4dde-84fa-85eafde6a42f",
+                   permissions=[dict(kind="project", namespace="re8ch", access=[
+                       dict(resource=r, action=a) for r,a in old])])
+        writes = []
+        def request(method, path, status, body=None):
+            if path == "projects/re8ch":
+                return dict(name="re8ch", metadata=dict(public=False))
+            if method == "PUT":
+                writes.append(body)
+                row.update(body)
+            return dict(row)
+        with self.assertRaises(RuntimeError):
+            repair_build(request, "2")
+        entry = row["permissions"][0]["access"][0]
+        entry["effect"] = "deny"
+        with self.assertRaises(RuntimeError):
+            repair_build(request, "216021")
+        del entry["effect"]
+        for _ in range(2):
+            repair_build(request, "216021")
+        self.assertEqual(len(writes), 1)
+        self.assertNotIn("secret", writes[0])
+        self.assertEqual(len(writes[0]["permissions"][0]["access"]), 10)
