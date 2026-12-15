@@ -2,6 +2,10 @@ name: Supervised RE8CH Harbor project check
 on:
   workflow_dispatch:
     inputs:
+      expected_robot_id:
+        description: Optional non-secret numeric robot ID from the active service instance
+        type: string
+        default: ''
       mode:
         type: choice
         options: [readiness, probe]
@@ -20,8 +24,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
+      - name: Check public OIDC discovery independently of operator credentials
+        id: identity
+        run: python3 operations/interfaces/harbor_identity.py
       - name: Run supervised Harbor check
+        if: ${{ !cancelled() && (steps.identity.outcome == 'success' || (inputs.mode == 'readiness' && steps.identity.outcome == 'failure')) }}
         env:
+          EXPECTED_ROBOT_ID: ${{ inputs.expected_robot_id }}
           CHECK_MODE: ${{ inputs.mode }}
           OPERATOR_BINDING: ${{ secrets.HARBOR_ADMIN_RECOVERY }}
         run: python3 operations/interfaces/harbor_operator_check.py
