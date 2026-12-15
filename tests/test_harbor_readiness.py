@@ -128,3 +128,22 @@ class Readiness(unittest.TestCase):
         for wrong in ("latest", "../", "sha256:"+"c"*64):
             with self.assertRaises(RuntimeError):
                 generate_sbom(request, wrong)
+
+    def test_index_sbom_requires_all_runnable_children(self):
+        from harbor_operator_check import generate_sbom
+        top, child, report = ["sha256:"+c*64 for c in "abc"]
+        refs = [dict(child_digest=child, platform=dict(os="linux",architecture="amd64")),
+                dict(platform=dict(os="unknown",architecture="unknown"))]
+        def read(method, path, status):
+            if top in path:
+                return dict(digest=top, media_type="application/vnd.oci.image.index.v1+json",
+                            references=refs, sbom_overview=dict(scan_status="Success"))
+            self.assertIn(child, path)
+            return dict(digest=child, sbom_overview=dict(scan_status="Success", sbom_digest=report))
+        generate_sbom(read, top)
+        report = None
+        with self.assertRaises(RuntimeError):
+            generate_sbom(read, top)
+        refs.pop(0)
+        with self.assertRaises(RuntimeError):
+            generate_sbom(read, top)

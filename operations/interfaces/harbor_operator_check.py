@@ -203,9 +203,26 @@ def generate_sbom(request, digest):
         report = row.get("sbom_overview") or {}
         status = report.get("scan_status")
         if status == "Success":
-            if not re.fullmatch("sha256:[0-9a-f]{64}", report.get("sbom_digest", "")):
+            reports = {}
+            if row.get("media_type") in ("application/vnd.oci.image.index.v1+json",
+                                         "application/vnd.docker.distribution.manifest.list.v2+json"):
+                for ref in row.get("references") or []:
+                    platform = ref.get("platform") or {}
+                    if platform.get("architecture") == "unknown" and platform.get("os") == "unknown":
+                        continue
+                    child = ref.get("child_digest", "")
+                    if not re.fullmatch("sha256:[0-9a-f]{64}", child):
+                        raise RuntimeError("invalid child digest")
+                    item = request("GET", base.rsplit("/", 1)[0] + "/" + child + "?with_sbom_overview=true", 200)
+                    child_report = item.get("sbom_overview") or {}
+                    if item.get("digest") != child or child_report.get("scan_status") != "Success":
+                        raise RuntimeError("child SBOM not verified")
+                    reports[child] = child_report.get("sbom_digest")
+            else:
+                reports[digest] = report.get("sbom_digest")
+            if not reports or any(not re.fullmatch("sha256:[0-9a-f]{64}", value or "") for value in reports.values()):
                 raise RuntimeError("missing report digest")
-            print(json.dumps(dict(manifest=digest, sbom=report["sbom_digest"], consumerVerified=False)))
+            print(json.dumps(dict(manifest=digest, reports=reports, consumerVerified=False)))
             return
         if status in ("Error", "Stopped"):
             raise RuntimeError("native SBOM analysis failed")
