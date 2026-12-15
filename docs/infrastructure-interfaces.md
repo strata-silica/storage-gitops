@@ -179,8 +179,22 @@ Inject STORAGE_HARBOR_URL (an HTTPS origin), STORAGE_HARBOR_USER and
 STORAGE_HARBOR_PASSWORD into the trusted operator process through its managed
 credential service. Never expose them to the browser or to a consumer.
 The normal native provider bridge keeps its separate caller identity.
-Harbor's authentication mode controls whether local user creation is allowed.
-Use project membership for existing OIDC users.
+Run `storagectl harbor account login` to check RE8CH Harbor OIDC discovery
+and obtain the login and password self-service links. It prints no session or
+redirect parameters. Discovery cannot prove personal login or a password change.
+Complete first sign-in at Harbor through Biziops. Local account creation and
+deletion require database authentication.
+
+For personal commands set `STORAGE_HARBOR_CALLER=personal` and
+`STORAGE_HARBOR_URL=https://registry.re8ch.com`. Supply `HARBOR_PERSONAL_USER`
+and the personal `HARBOR_CLI_SECRET` using a protected process environment.
+Never pass the Biziops password. The client verifies the current non-admin
+Harbor identity before project, member and robot operations. It cannot fall
+back to operator credentials. Harbor enforces the caller's actual project
+permissions. Verify access separately as the recipient after sharing.
+Set `STORAGE_HARBOR_TRACE=1` for method, target, caller type and HTTP status
+on stderr. These records omit credentials and response bodies.
+A robot's repository listing does not prove artifact read, OCI push or pull.
 
 The operator sets STORAGE_HARBOR_SINKS outside Git. Each alias maps to
 `registry` (exact HTTPS origin), `project`, `plan` (pull, build-push or account)

@@ -15,7 +15,7 @@ ORIGIN = "https://registry.re8ch.com"
 PROJECT = "strata-infrastructure"
 
 
-def customer_readiness(get):
+def customer_readiness(get, expected_robot=None):
     """Summarize provider state without exporting account names or audit records."""
     project = get("projects/re8ch")
     if project.get("name") != "re8ch" or str(
@@ -26,21 +26,32 @@ def customer_readiness(get):
                   expiringWithinDay=False, auditVisible=False, robotEvents=False)
     now = time.time()
     for page in range(1, 101):
-        rows = get(f"robots?page={page}&page_size=100")
+        rows = ([get(f"robots/{expected_robot}")] if expected_robot is not None
+                else get(f"robots?page={page}&page_size=100"))
         if not isinstance(rows, list):
             raise RuntimeError("invalid project inventory")
         for row in rows:
-            if row.get("disable") or row.get("level") != "project":
+            if expected_robot is not None and row.get("id") != expected_robot:
+                continue
+            if row.get("disable") is not False or row.get("level") != "project":
                 continue
             expiry = int(row.get("expires_at") or 0)
             if expiry != -1 and expiry <= now:
                 continue
             permissions = row.get("permissions") or []
-            if not permissions or any(p.get("namespace") != "re8ch" for p in permissions):
+            if (len(permissions) != 1 or permissions[0].get("kind") != "project"
+                    or permissions[0].get("namespace") != "re8ch"
+                    or any(a.get("effect") != "allow" for a in permissions[0].get("access", []))):
                 continue
             if expiry != -1 and expiry <= now + 86400:
                 checks["expiringWithinDay"] = True
             access = {(a["resource"], a["action"]) for p in permissions for a in p.get("access", [])}
+            if len(access) != len(permissions[0].get("access", [])):
+                continue
+            if expected_robot is not None:
+                checks["artifactList"] = ("artifact", "list") in access
+                checks["artifactRead"] = ("artifact", "read") in access
+                checks["projectRead"] = ("project", "read") in access
             if ("repository", "pull") in access:
                 if ("repository", "push") in access:
                     checks["buildPush"] = True
@@ -48,7 +59,9 @@ def customer_readiness(get):
                             and expiry > now + 86400 and access == {
                                 ("repository", "list"), ("repository", "pull"),
                                 ("repository", "push"), ("artifact", "read"),
-                                ("artifact", "create"), ("scan", "create")}):
+                                ("artifact", "create"), ("scan", "create"),
+                                ("project", "read"), ("artifact", "list"),
+                                ("artifact-addition", "read"), ("accessory", "list")}):
                         checks["tenantBuildPlan"] = True
                 elif access <= {("repository", "pull"), ("repository", "list"),
                                 ("artifact", "read"), ("artifact", "list")}:
@@ -57,7 +70,10 @@ def customer_readiness(get):
             break
     else:
         raise RuntimeError("incomplete project inventory")
-    logs = get("audit-logs?q=project_name=re8ch&page=1&page_size=100")
+    if expected_robot is not None:
+        print(json.dumps({"stage": "robot-scope", "project": "re8ch", "observed":
+                          {k: v for k,v in checks.items() if k not in ("auditVisible", "robotEvents")}}), flush=True)
+    logs = get("projects/re8ch/logs?page=1&page_size=100")
     if not isinstance(logs, list):
         raise RuntimeError("invalid audit response")
     checks["auditVisible"] = bool(logs)
@@ -83,6 +99,10 @@ def operator_check():
         "Content-Type": "application/json",
     }
 
+    def observe(method, path, status):
+        print(json.dumps(dict(caller="operator", registry=ORIGIN,
+                              method=method, path=path.split("?")[0], status=status)), flush=True)
+
     def request(method, path, expected, body=None):
         status, _, raw = exchange(
             ORIGIN,
@@ -91,20 +111,30 @@ def operator_check():
             json.dumps(body).encode() if body else None,
             headers,
         )
-        # A read may reach a transiently unauthenticated upstream. Never replay writes.
-        if method == "GET" and status in (401, 502, 503, 504):
+        observe(method, path, status)
+        # Retry only transient gateway failures on reads.
+        if method == "GET" and status in (502, 503, 504):
             time.sleep(3)
             status, _, raw = exchange(
                 ORIGIN, "/api/v2.0/" + path, method, None, headers
             )
+            observe(method, path, status)
         if status != expected:
             raise RuntimeError(f"{method} {path} returned HTTP {status}")
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
     if mode == "readiness":
-        result = customer_readiness(lambda path: request("GET", path, 200))
+        configured = os.environ.get("EXPECTED_ROBOT_ID", "")
+        if configured and not re.fullmatch("[1-9][0-9]{0,15}", configured):
+            raise RuntimeError("invalid expected robot")
+        result = customer_readiness(lambda path: request("GET", path, 200),
+                                    int(configured) if configured else None)
+        result["scope"] = "exact-robot" if configured else "project-inventory"
+        result["consumerVerified"] = False
         print(json.dumps(result, sort_keys=True))
+        if not result["tenantBuildPlan"]:
+            raise RuntimeError("Re8ch active build-push template not observed")
         return
     if mode != "probe":
         raise RuntimeError("invalid check mode")
