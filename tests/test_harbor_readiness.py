@@ -92,3 +92,20 @@ class Readiness(unittest.TestCase):
         self.assertEqual(len(writes), 1)
         self.assertNotIn("secret", writes[0])
         self.assertEqual(len(writes[0]["permissions"][0]["access"]), 10)
+
+    def test_issue_only_fresh_service_robot(self):
+        from harbor_operator_check import issue_service
+        calls = []
+        def request(method, path, status, body=None):
+            calls.append((method, path, body))
+            if method == "GET":
+                return dict(name="image")
+            if method == "POST":
+                return dict(id=78, name="robot$image+re8ch-tenant-pull-v1")
+        with self.assertRaises(RuntimeError):
+            issue_service(request, "issue-pull", "")
+        self.assertEqual(calls, [])
+        issue_service(request, "issue-pull", "a" * 32)
+        self.assertEqual(calls[2][:2], ("PATCH", "robots/78"))
+        self.assertEqual(calls[1][2]["permissions"][0]["access"],
+                         [dict(resource="repository", action="pull", effect="allow")])
