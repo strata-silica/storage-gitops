@@ -161,6 +161,21 @@ def issue_service(request, mode, password):
     if request("GET", "projects/" + project, 200).get("name") != project:
         raise RuntimeError("project mismatch")
     access = [dict(resource=r, action=a, effect="allow") for r, a in pairs]
+    if mode == "issue-observer":
+        # Run 49672542187 stopped between creating this identity and initializing it.
+        row = request("GET", "robots/217680", 200)
+        perms = row.get("permissions") or []
+        if (row.get("id") != 217680 or row.get("level") != "project"
+                or not row["name"].endswith(project + "+" + name)
+                or row.get("disable") is not False or row.get("duration") != 90
+                or row.get("expires_at", 0) < time.time() + 89 * 86400
+                or len(perms) != 1 or perms[0]["namespace"] != project or perms[0]["kind"] != "project"
+                or sorted((a["resource"], a["action"]) for a in perms[0]["access"]) != sorted(pairs)
+                or any(a.get("effect", "") not in ("", "allow") for a in perms[0]["access"])):
+            raise RuntimeError("observer does not match interrupted enrollment")
+        request("PATCH", "robots/217680", 200, dict(secret=password))
+        print(json.dumps(dict(project=project, robotId=row["id"], login=row["name"], consumerVerified=False)))
+        return
     robot = request("POST", "robots", 201, dict(
         name=name, level="project", duration=90,
         permissions=[dict(kind="project", namespace=project, access=access)]))
