@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify native Harbor API and OCI bytes using an injected scoped robot."""
 import argparse
+from datetime import datetime, timezone
 import base64
 import hashlib
 import json
@@ -30,6 +31,7 @@ def same_origin(origin, target):
 
 
 def verify(credential, tag, *, probe_revision=None):
+    started = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     origin = credential['registry'].rstrip('/')
     url = urlsplit(origin)
     if url.scheme != 'https' or not url.hostname or url.path or url.username or url.password or url.query or url.fragment:
@@ -43,7 +45,8 @@ def verify(credential, tag, *, probe_revision=None):
     args = SimpleNamespace(url=origin, allow_http=False, accept='application/json',
         bearer_env=None, user_env='STRATA_SMOKE_USER', password_env='STRATA_SMOKE_PASSWORD',
         ca_file=None, timeout=30)
-    json.loads(request(args, '/api/v2.0/projects/' + project + '/repositories'))
+    if not isinstance(json.loads(request(args, '/api/v2.0/projects/' + project + '/repositories')), list):
+        raise ValueError('invalid repository list response')
     denied = False
     try:
         request(args, '/api/v2.0/configurations')
@@ -88,7 +91,8 @@ def verify(credential, tag, *, probe_revision=None):
     if not bearer:
         raise ValueError('native registry token was not issued')
     auth = {'Authorization':'Bearer ' + bearer}
-    config = json.dumps({'architecture':'amd64','os':'linux','config':({'Labels':{'strata.hot':probe_revision}} if probe_revision else {}),
+    probe_revision = probe_revision or tag
+    config = json.dumps({'architecture':'amd64','os':'linux','config':{'Labels':{'strata.hot':probe_revision}},
         'rootfs':{'type':'layers','diff_ids':[]}}, separators=(',', ':')).encode()
     config_digest = digest(config)
     upload, _ = exchange('POST', '/v2/' + repository + '/blobs/uploads/', b'', auth, (202,))
@@ -112,6 +116,7 @@ def verify(credential, tag, *, probe_revision=None):
     exchange('GET', '/v2/' + repository + '/manifests/' + manifest_digest, expected=(401,))
     return {'apiVersion':'storage.strata-silica.com/harbor-verification/v1',
         'registry':origin,'project':project,'repository':repository,'tag':tag,
+        'startedAt':started,'probeRevision':probe_revision,'caller':'project-robot',
         'manifestDigest':manifest_digest,'configDigest':config_digest,
         'nativeAPI':'passed','push':'passed','pullByDigest':'passed','byteIntegrity':'passed',
         'anonymousDenied':True,'systemConfigurationDenied':True}
@@ -124,6 +129,11 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         credential = json.loads(os.environ[args.credential_env])
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            expected = "run-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+            if (args.tag != expected or credential["registry"].rstrip("/") != "https://registry.re8ch.com"
+                    or credential["project"] != "strata-infrastructure"):
+                raise ValueError("unexpected smoke run or registry binding")
         print(json.dumps(verify(credential, args.tag), sort_keys=True))
     except ValueError as error:
         raise SystemExit('Harbor verification failed: ' + str(error)) from None
