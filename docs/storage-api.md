@@ -12,6 +12,19 @@ The published Rook schema is exported from the actual v1.20.3 API, retaining all
 
 Ceph preserves the native Dashboard API, including pools, filesystems, RBD, snapshots, RGW, health and task operations. Use the installation's own Dashboard token and trusted TLS. The operator-context bridge consumes the already configured native producer credential internally and verifies the exact Dashboard certificate. It never publishes that credential or opens the Kubernetes API to guests.
 
+## Provider-managed OCI namespaces
+
+The provider runs `storagectl harbor project ensure --binding UUID --repository NAME`
+only after authorizing the consumer and resolving its immutable resource binding.
+Use the server-owned binding UUID, never a shared tariff ID or a tenant-supplied
+project. Keep the Harbor administrator binding in the isolated provider process.
+Do not share its environment with the console or consumer processes.
+
+The command verifies the administrator and the private project owner, and returns
+the project and repository path components. The first manifest push creates the
+repository. The service must authorize each operation against the same binding
+and enforce metering. A successful project check alone grants no consumer access.
+
 ## Local interactive console
 
 Install the signed storagectl release, then run `storagectl console --help`. Example:
