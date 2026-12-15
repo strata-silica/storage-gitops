@@ -5,9 +5,10 @@ import json
 import os
 import re
 import threading
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from uuid import UUID
 
 ROOT = Path(__file__).resolve().parent
@@ -15,7 +16,13 @@ ORG = os.environ.get("STORAGE_ORG", "")
 READS = {"getOperatorCapabilities", "storage_registry_health"}
 
 
+IMAGE_READS = {"storage_registry_summary", "storage_artifact_inspect"}
+CATALOG_ORIGIN = "https://catalog.re8ch.com"
+
+
 def policy(name):
+    if name in IMAGE_READS:
+        return "organization-member"
     if name in READS:
         return "identity"
     if name.startswith(
@@ -38,7 +45,7 @@ def contract(console, app):
         "openapi": "3.0.3",
         "info": {
             "title": "Strata Silica Storage Control",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "description": "Use a biziops bearer session. Check x-access before calling. Provider operations require a separate management binding.",
         },
         "servers": [{"url": "/"}],
@@ -72,7 +79,9 @@ def contract(console, app):
                     )
                 }
                 op["x-access"] = policy(name)
-                op["x-bound"] = name in READS
+                op["x-bound"] = name in READS or (
+                    ORG == "re8ch" and name in IMAGE_READS
+                )
                 op["responses"] = {
                     **op["responses"],
                     "401": {"description": "Bearer session required"},
@@ -110,7 +119,7 @@ def read(host, path, bearer=None):
         conn.close()
 
 
-def identity(bearer):
+def identity(bearer, member=False):
     if not re.fullmatch(r"Bearer [A-Za-z0-9._~-]{16,8192}", bearer):
         raise PermissionError()
     principal = read("api.re8ch.com", "/auth/v2/me", bearer)["identity"]["subject"]
@@ -129,11 +138,24 @@ def identity(bearer):
         for m in ctx["memberships"]
         if m["tenantRef"] == ORG and m["status"] == "active"
     ]
+    if member:
+        return principal if ORG == "re8ch" and len(active) == 1 else False
     return len(active) == 1 and active[0]["role"] in ("owner", "admin")
 
 
-def control(name, bearer):
+def control(name, bearer, query="", images=None, provider=None):
     try:
+        if name in IMAGE_READS:
+            subject = identity(bearer, member=True)
+            if not subject:
+                return 403, {"error": "active_re8ch_membership_required"}
+            return images.lookup(
+                images.Catalog(bearer),
+                provider,
+                subject,
+                parse_qs(query, keep_blank_values=True, max_num_fields=4),
+                name == "storage_artifact_inspect",
+            )
         if not identity(bearer):
             return 403, {"error": "active_organization_manager_required"}
     except PermissionError:
@@ -141,7 +163,7 @@ def control(name, bearer):
     if name == "getOperatorCapabilities":
         return 200, {
             "organization": ORG,
-            "bound": sorted(READS),
+            "bound": sorted(READS | (IMAGE_READS if ORG == "re8ch" else set())),
             "operatorCredentials": False,
         }
     if name == "storage_registry_health":
@@ -162,6 +184,20 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def catalog_headers(self):
+        if self.headers.get("Origin") == CATALOG_ORIGIN and urlsplit(
+            self.path
+        ).path in ("/v1/registry/summary", "/v1/artifact/inspect"):
+            self.send_header("Access-Control-Allow-Origin", CATALOG_ORIGIN)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Headers", "Authorization")
+            self.send_header("Access-Control-Allow-Methods", "GET")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.catalog_headers()
+        self.end_headers()
+
     def respond(self, status, value):
         body = (
             value
@@ -169,6 +205,7 @@ class Handler(BaseHTTPRequestHandler):
             else json.dumps(value, separators=(",", ":")).encode()
         )
         self.send_response(status)
+        self.catalog_headers()
         self.send_header(
             "Content-Type",
             "text/html; charset=utf-8"
@@ -197,6 +234,7 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "service": "strata-storage",
                         "operations": len(self.server.routes),
+                        "bifurcate": self.server.images.VERSION,
                     },
                 )
             if path == "/openapi.json":
@@ -209,12 +247,19 @@ class Handler(BaseHTTPRequestHandler):
                 if len(headers) != 1:
                     return self.respond(401, {"error": "bearer_required"})
                 try:
-                    status, value = control(name, headers[0])
+                    status, value = control(
+                        name,
+                        headers[0],
+                        urlsplit(self.path).query,
+                        self.server.images,
+                        self.server.provider,
+                    )
                 except (
                     ValueError,
                     OSError,
                     KeyError,
                     TypeError,
+                    AttributeError,
                     http.client.HTTPException,
                 ):
                     status, value = 503, {"error": "dependency_unavailable"}
@@ -244,6 +289,10 @@ class Server(ThreadingHTTPServer):
 if __name__ == "__main__":
     if not ORG or ORG == "admin":
         raise SystemExit("application organization required")
+    sys.path.insert(0, str(ROOT))
+    import images
+
+    provider = images.load_provider()
     doc, routes = contract(
         *[
             json.loads((ROOT / (name + ".json")).read_text())
@@ -252,5 +301,6 @@ if __name__ == "__main__":
     )
     with Server(("", 8080), Handler) as server:
         server.doc, server.routes = doc, routes
+        server.images, server.provider = images, provider
         server.page = (ROOT / "index.html").read_bytes()
         server.serve_forever()
