@@ -109,3 +109,11 @@ class Readiness(unittest.TestCase):
         self.assertEqual(calls[2][:2], ("PATCH", "robots/78"))
         self.assertEqual(calls[1][2]["permissions"][0]["access"],
                          [dict(resource="repository", action="pull", effect="allow")])
+
+    def test_observer_resume_rejects_another_id(self):
+        from harbor_operator_check import issue_service
+        def request(method, path, status, body=None):
+            self.assertEqual(method, "GET")
+            return dict(name="re8ch", id=8)
+        with self.assertRaises(RuntimeError):
+            issue_service(request, "issue-observer", "a" * 32)
