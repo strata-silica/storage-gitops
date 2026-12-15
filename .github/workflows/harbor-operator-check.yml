@@ -6,9 +6,13 @@ on:
         description: Optional non-secret numeric robot ID from the active service instance
         type: string
         default: ''
+      manifest_digest:
+        description: Immutable RE8CH tool-recovery-acceptance digest for SBOM generation
+        type: string
+        default: ''
       mode:
         type: choice
-        options: [readiness, probe, repair-re8ch-build, issue-pull, issue-observer]
+        options: [readiness, probe, repair-re8ch-build, issue-pull, issue-observer, generate-sbom]
         default: readiness
         required: true
 permissions: {contents: read}
@@ -31,6 +35,7 @@ jobs:
         if: ${{ !cancelled() && (steps.identity.outcome == 'success' || (inputs.mode == 'readiness' && steps.identity.outcome == 'failure')) }}
         env:
           EXPECTED_ROBOT_ID: ${{ inputs.expected_robot_id }}
+          MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
           CHECK_MODE: ${{ inputs.mode }}
           NEW_BINDING: ${{ inputs.mode == 'issue-pull' && secrets.RE8CH_PULL_STAGING || inputs.mode == 'issue-observer' && secrets.RE8CH_OBSERVER_STAGING || '' }}
           OPERATOR_BINDING: ${{ secrets.HARBOR_ADMIN_RECOVERY }}

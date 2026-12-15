@@ -192,6 +192,29 @@ def issue_service(request, mode, password):
                           durationDays=90, consumerVerified=False)))
 
 
+def generate_sbom(request, digest):
+    if not re.fullmatch("sha256:[0-9a-f]{64}", digest):
+        raise RuntimeError("invalid manifest digest")
+    base = "projects/re8ch/repositories/tool-recovery-acceptance/artifacts/" + digest
+    for attempt in range(61):
+        row = request("GET", base + "?with_sbom_overview=true", 200)
+        if row.get("digest") != digest:
+            raise RuntimeError("manifest identity mismatch")
+        report = row.get("sbom_overview") or {}
+        status = report.get("scan_status")
+        if status == "Success":
+            if not re.fullmatch("sha256:[0-9a-f]{64}", report.get("sbom_digest", "")):
+                raise RuntimeError("missing report digest")
+            print(json.dumps(dict(manifest=digest, sbom=report["sbom_digest"], consumerVerified=False)))
+            return
+        if status in ("Error", "Stopped"):
+            raise RuntimeError("native SBOM analysis failed")
+        if not attempt and status not in ("Scheduled", "Pending", "Running"):
+            request("POST", base + "/scan", 202, {"scan_type": "sbom"})
+        time.sleep(5)
+    raise RuntimeError("native SBOM not completed")
+
+
 def operator_check():
     binding = os.environ.pop("OPERATOR_BINDING", "")
     if not binding:
@@ -234,6 +257,9 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "generate-sbom":
+        generate_sbom(request, os.environ.get("MANIFEST_DIGEST", ""))
+        return
     if mode in SERVICE_SCOPES:
         issue_service(request, mode, os.environ.pop("NEW_BINDING", ""))
         return
