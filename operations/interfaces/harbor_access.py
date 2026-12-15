@@ -657,7 +657,7 @@ def execute(op, args):
         if (
             len(entries) != len(expected)
             or expected != actual
-            or any(a.get("effect") != "allow" for a in entries)
+            or any(a.get("effect", "") not in ("", "allow") for a in entries)
         ):
             raise InterfaceError(502, "robot_permissions_unconfirmed")
 
