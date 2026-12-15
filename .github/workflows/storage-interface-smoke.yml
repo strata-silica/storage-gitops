@@ -57,6 +57,7 @@ jobs:
           cosign verify-attestation --type "$kind" --certificate-identity "$identity" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image" >/dev/null
           echo '{"signature":"verified","sbomAttestation":"verified"}' > "$RUNNER_TEMP/harbor-signatures.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
         with:
           name: harbor-interface-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
