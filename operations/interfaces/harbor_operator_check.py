@@ -15,6 +15,43 @@ ORIGIN = "https://registry.re8ch.com"
 PROJECT = "strata-infrastructure"
 
 
+BUILD_ACCESS = {
+    ("repository", "list"), ("repository", "pull"), ("repository", "push"),
+    ("artifact", "read"), ("artifact", "create"), ("artifact", "list"),
+    ("scan", "create"), ("project", "read"), ("artifact-addition", "read"),
+    ("accessory", "list"),
+}
+
+
+def scope_evidence(row, expected_robot, now):
+    permissions = row.get("permissions") or []
+    scoped = (len(permissions) == 1 and permissions[0].get("kind") == "project"
+              and permissions[0].get("namespace") == "re8ch")
+    exact = row.get("id") == expected_robot and row.get("level") == "project"
+    expiry = row.get("expires_at")
+    evidence = dict(idMatched=row.get("id") == expected_robot, projectLevel=row.get("level") == "project",
+                    singleScope=len(permissions) == 1, projectKind=len(permissions) == 1 and permissions[0].get("kind") == "project",
+                    exactProjectRobot=exact, privateScopeMatched=scoped,
+                    enabled=row.get("disable") is False,
+                    expiryKnown=type(expiry) is int,
+                    validBeyondDay=type(expiry) is int and (expiry == -1 or expiry > now + 86400))
+    if not (exact and scoped):
+        return evidence
+    entries = permissions[0].get("access") or []
+    pairs = {(entry.get("resource"), entry.get("action")) for entry in entries}
+    allowed = {(entry.get("resource"), entry.get("action")) for entry in entries
+               if entry.get("effect") == "allow"}
+    evidence.update(
+        managed=str(row.get("description") or "").startswith("RE8CH tenant-owned robot for "),
+        finiteExpiry=type(expiry) is int and expiry > 0,
+        missingEffect=sum(not entry.get("effect") for entry in entries),
+        denied=sum(entry.get("effect") == "deny" for entry in entries),
+        duplicateCount=len(entries)-len(pairs), unexpectedCount=len(pairs-BUILD_ACCESS),
+        missingRules=sorted(r + ":" + a for r, a in BUILD_ACCESS-pairs),
+        explicitlyAllowed={r + ":" + a: (r, a) in allowed for r,a in sorted(BUILD_ACCESS)})
+    return evidence
+
+
 def customer_readiness(get, expected_robot=None):
     """Summarize provider state without exporting account names or audit records."""
     project = get("projects/re8ch")
@@ -31,6 +68,9 @@ def customer_readiness(get, expected_robot=None):
         if not isinstance(rows, list):
             raise RuntimeError("invalid project inventory")
         for row in rows:
+            if expected_robot is not None:
+                print(json.dumps(dict(stage="native-robot-evidence",
+                                      observed=scope_evidence(row, expected_robot, now))), flush=True)
             if expected_robot is not None and row.get("id") != expected_robot:
                 continue
             if row.get("disable") is not False or row.get("level") != "project":
@@ -56,12 +96,7 @@ def customer_readiness(get, expected_robot=None):
                 if ("repository", "push") in access:
                     checks["buildPush"] = True
                     if (str(row.get("description") or "").startswith("RE8CH tenant-owned robot for ")
-                            and expiry > now + 86400 and access == {
-                                ("repository", "list"), ("repository", "pull"),
-                                ("repository", "push"), ("artifact", "read"),
-                                ("artifact", "create"), ("scan", "create"),
-                                ("project", "read"), ("artifact", "list"),
-                                ("artifact-addition", "read"), ("accessory", "list")}):
+                            and expiry > now + 86400 and access == BUILD_ACCESS):
                         checks["tenantBuildPlan"] = True
                 elif access <= {("repository", "pull"), ("repository", "list"),
                                 ("artifact", "read"), ("artifact", "list")}:
