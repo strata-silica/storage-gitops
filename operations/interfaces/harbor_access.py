@@ -765,17 +765,13 @@ def request(op, args):
 
 
 def main(argv):
-    if argv == ["account", "login"]:
-        result = inspect_identity()
-        print(json.dumps(result))
-        return int(not result["discoveryVerified"])
     if argv[:2] == ["robot", "cleanup"]:
         return cleanup(argv[2:])
     parser = argparse.ArgumentParser(prog="storagectl harbor")
     groups = parser.add_subparsers(required=True)
     subs = {}
     # Do not register provider credentials or provisioning on the HTTP console.
-    for op, keys in {**OPS, "project ensure": "binding repository"}.items():
+    for op, keys in {**OPS, "account login": "", "project ensure": "binding repository"}.items():
         group, action = op.split()
         if group not in subs:
             subs[group] = groups.add_parser(group).add_subparsers(required=True)
@@ -791,6 +787,10 @@ def main(argv):
                     type=int if key in ("id", "user", "days", "page") else str,
                 )
     args = vars(parser.parse_args(argv))
+    if args["op"] == "account login":
+        result = inspect_identity()
+        print(json.dumps(result))
+        return int(not result["discoveryVerified"])
     status, result = request(args.pop("op"), args)
     print(json.dumps(result))
     return int(status != 200)
