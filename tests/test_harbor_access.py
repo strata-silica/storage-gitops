@@ -323,3 +323,10 @@ class ProviderProject(unittest.TestCase):
                 h.request("project ensure", dict(self.args, **change))[0], 400
             )
         client.assert_not_called()
+
+class ProjectRobotQuery(unittest.TestCase):
+    def test_harbor_project_keywords_are_case_sensitive(self):
+        api = Mock(side_effect=[dict(name="example", project_id=31), []])
+        with patch.object(h, "operator_client", return_value=("https://registry.example.org", api)):
+            h.execute("robot list", dict(project="example", page=1))
+        api.assert_called_with("GET", "robots?q=Level%3Dproject%2CProjectID%3D31&page=1&page_size=100")

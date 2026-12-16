@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import uuid
+import time
 from pathlib import Path
 
 from console import exchange, InterfaceError
@@ -36,7 +37,7 @@ def exercise(password):
 
     def check(op, auth, path, codes, method="GET", body=None):
         status, _, raw = exchange(ORIGIN, "/api/v2.0/" + path, method,
-                                  json.dumps(body).encode() if body else None,
+                                  json.dumps(body).encode() if body is not None else None,
                                   {"Authorization": "Basic " + auth, "Content-Type": "application/json"})
         ok = status in codes
         if ok and status == 200 and method == "GET":
@@ -78,7 +79,12 @@ def exercise(password):
             finally:
                 run("robot delete", **args, confirm=True)
             check("deleted rejected", current, path, {401, 403})
-            events = run("access audit", project=project, page=1)
+            for delay in (0, 2, 5):
+                time.sleep(delay)
+                events = run("access audit", project=project, page=1)
+                if any("robot" in str(e.get("resource_type","")).lower() for e in events):
+                    break
+            print(json.dumps({"nativeProjectEventCount": len(events)}), flush=True)
             record("robot audit event", "operator", any(
                 "robot" in str(e.get("resource_type", "")).lower() for e in events))
     finally:
