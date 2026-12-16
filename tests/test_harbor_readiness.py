@@ -152,3 +152,13 @@ class Readiness(unittest.TestCase):
         from harbor_lifecycle import cleanup_fixture
         with self.assertRaises(RuntimeError):
             cleanup_fixture(lambda *a: self.fail("called registry"), "sha256:" + "a"*64)
+
+    def test_retirement_requires_exact_synthetic_identity(self):
+        from harbor_lifecycle import retire_identities
+        def request(method, path, status):
+            self.assertEqual(method, "GET")
+            if path.startswith("projects?"):
+                return []
+            return dict(user_id=22, email="other@example.invalid", username="other@example.invalid", sysadmin_flag=False)
+        with self.assertRaises(RuntimeError):
+            retire_identities(request)
