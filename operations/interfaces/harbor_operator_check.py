@@ -274,6 +274,10 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "lifecycle":
+        from harbor_lifecycle import exercise
+        exercise(password)
+        return
     if mode == "generate-sbom":
         generate_sbom(request, os.environ.get("MANIFEST_DIGEST", ""))
         return
