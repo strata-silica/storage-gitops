@@ -51,7 +51,7 @@ LOCK = threading.Lock()
 
 def scopes(plan):
     access = [("repository", "pull"), ("repository", "list")]
-    if plan == "build-push":
+    if plan in ("build-push", "build-tools"):
         access.extend(
             [
                 ("repository", "push"),
@@ -62,6 +62,9 @@ def scopes(plan):
                 ("project", "read"),
             ]
         )
+    if plan == "build-tools":
+        access.extend([("sbom", "create"), ("sbom", "read"), ("tag", "create"),
+                       ("tag", "list"), ("tag", "delete"), ("log", "list")])
     return [dict(resource=r, action=a, effect="allow") for r, a in access]
 
 
@@ -91,7 +94,7 @@ def validate(op, args):
             raise ValueError("invalid field")
     if "role" in args and args["role"] not in ROLES:
         raise ValueError("invalid role")
-    if args.get("plan", "pull") not in ("pull", "build-push"):
+    if args.get("plan", "pull") not in ("pull", "build-push", "build-tools"):
         raise ValueError("invalid plan")
 
 
@@ -593,7 +596,7 @@ def execute(op, args):
         return {"deleted": True}
     base = "projects/" + project
     if op == "access audit":
-        page = call("GET", base + "/logs?page=" + str(args["page"]) + "&page_size=100")
+        page = call("GET", base + "/auditlog-exts?page=" + str(args["page"]) + "&page_size=100")
         return [fields(x, "operation resource_type op_time") for x in page]
     members = base + "/members"
     if op == "member list":

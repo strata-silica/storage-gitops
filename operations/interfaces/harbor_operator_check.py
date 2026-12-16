@@ -109,7 +109,7 @@ def customer_readiness(get, expected_robot=None):
     if expected_robot is not None:
         print(json.dumps({"stage": "robot-scope", "project": "re8ch", "observed":
                           {k: v for k,v in checks.items() if k not in ("auditVisible", "robotEvents")}}), flush=True)
-    logs = get("projects/re8ch/logs?page=1&page_size=100")
+    logs = get("projects/re8ch/auditlog-exts?page=1&page_size=100")
     if not isinstance(logs, list):
         raise RuntimeError("invalid audit response")
     checks["auditVisible"] = bool(logs)
@@ -274,6 +274,10 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "robot-tools":
+        from harbor_lifecycle import robot_tools
+        robot_tools(request)
+        return
     if mode == "retire-identities":
         from harbor_lifecycle import retire_identities
         retire_identities(request)

@@ -17,7 +17,7 @@ class Readiness(unittest.TestCase):
                 robot("re8ch", ["pull"])]
         data = {"projects/re8ch": dict(name="re8ch", project_id=7, metadata=dict(public="false")),
                 "robots?page=1&page_size=100": rows,
-                "projects/re8ch/logs?page=1&page_size=100": []}
+                "projects/re8ch/auditlog-exts?page=1&page_size=100": []}
         result = customer_readiness(data.__getitem__)
         self.assertTrue(result["pullOnly"])
         self.assertFalse(result["buildPush"])
@@ -35,7 +35,7 @@ class Readiness(unittest.TestCase):
                        dict(kind="project", namespace="re8ch", access=[
                            dict(resource="artifact", action="list", effect="allow")])])
         responses = {"projects/re8ch": dict(name="re8ch", metadata=dict(public=False)),
-                     "robots/7": row, "projects/re8ch/logs?page=1&page_size=100": []}
+                     "robots/7": row, "projects/re8ch/auditlog-exts?page=1&page_size=100": []}
         self.assertNotIn("artifactList", customer_readiness(responses.__getitem__, 7))
         row["id"] = 7
         self.assertTrue(customer_readiness(responses.__getitem__, 7)["artifactList"])

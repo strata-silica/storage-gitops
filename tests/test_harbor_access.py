@@ -330,3 +330,14 @@ class ProjectRobotQuery(unittest.TestCase):
         with patch.object(h, "operator_client", return_value=("https://registry.example.org", api)):
             h.execute("robot list", dict(project="example", page=1))
         api.assert_called_with("GET", "robots?q=Level%3Dproject%2CProjectID%3D31&page=1&page_size=100")
+
+
+class RobotTools(unittest.TestCase):
+    def test_explicit_project_tools_only(self):
+        def permissions(plan):
+            return {(x["resource"], x["action"]) for x in h.scopes(plan)}
+        extra = {("sbom", "create"), ("sbom", "read"), ("tag", "create"),
+                 ("tag", "list"), ("tag", "delete"), ("log", "list")}
+        self.assertFalse(extra & permissions("build-push"))
+        self.assertEqual(permissions("build-tools"), permissions("build-push") | extra)
+        self.assertNotIn(("artifact", "delete"), permissions("build-tools"))
