@@ -34,7 +34,7 @@ Storage GitOps 使用客户自己的 Kubernetes 身份、配置、签名密钥�
 | `rook-ceph` | `status.phase` | `healthy` · `degraded` · `unhealthy` · `unknown` |
 | `ceph` | `status.ceph.health` | `HEALTH_OK` → healthy，`HEALTH_WARN` → degraded，`HEALTH_ERR` → unhealthy |
 
-容量、OSD/PG 数量、mon、地址和健康消息不会离开内存。没有供应商交付回执的客户，组件徽章使用这份报告；没有报告时显示 `no component report`。健康只是观测，不等于功能验收。
+容量、OSD/PG 数量、mon、地址和健康消息不会离开内存。由供应商交付的客户声明 `usage.scope: health`，只授予这一个组件（见 `overlays/re8ch`），不读节点、版本或状态记录，workflow 会先证明这些读取都被拒绝。之后新鲜的健康报告会替换供应商回执徽章上交付时的健康状态，交付日期保持不变。没有供应商交付回执的客户，组件徽章使用这份报告；没有报告时显示 `no component report`。健康只是观测，不等于功能验收。
 
 ## 退出
 

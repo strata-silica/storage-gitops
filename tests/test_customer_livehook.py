@@ -150,6 +150,39 @@ class ComponentBadgeTests(unittest.TestCase):
             status.latest = original
 
 
+class HealthMergeTests(unittest.TestCase):
+    def test_fresh_customer_health_refreshes_receipt_badge_without_new_date(self):
+        registry = json.loads(readme_table.REGISTRY.read_text())
+        health = {'apiVersion': health_report.API_VERSION, 'customer': 're8ch',
+                  'components': {'rook-ceph': 'healthy', 'ceph': 'unhealthy'},
+                  'observedHour': '2026-12-14T12:00Z'}
+        originals = status.latest, status.latest_report
+        status.latest = lambda customer, token: (None, [])
+        status.latest_report = lambda customer, token, member='report.json': (
+            (health, 'https://example.test') if member == 'health.json' and customer['id'] == 're8ch' else None)
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                out = Path(temp)
+                status.render(registry, out, None, NOW)
+                ceph = json.loads((out/'re8ch-ceph-deployment.json').read_text())
+                rook = json.loads((out/'re8ch-rook-ceph-deployment.json').read_text())
+                native = json.loads((out/'re8ch-native.json').read_text())
+        finally:
+            status.latest, status.latest_report = originals
+        self.assertIn('health unhealthy', ceph['message'])
+        self.assertEqual(ceph['color'], 'red')
+        self.assertIn('deployed 2026-12-12', ceph['message'])
+        self.assertIn('health healthy', rook['message'])
+        self.assertEqual(native['message'], 'reporting off')
+
+    def test_receipt_date_requires_both_ceph_halves(self):
+        applied = {'execution': 'applied', 'date': '2026-12-12'}
+        self.assertIsNone(status.receipt_date({'ceph-csi-drivers': applied}, 'ceph'))
+        self.assertEqual(status.receipt_date({'ceph-csi-drivers': applied,
+                                              'rook-ceph-cluster': {**applied, 'date': '2026-12-10'}}, 'ceph'),
+                         '2026-12-10')
+
+
 class AccessTemplateTests(unittest.TestCase):
     def rules(self, objects):
         return [(o, r) for o in objects if o['kind'] in {'Role', 'ClusterRole'} for r in o['rules']]
@@ -174,6 +207,14 @@ class AccessTemplateTests(unittest.TestCase):
     def test_every_customer_overlay_resolves(self):
         for overlay in (ACCESS/'overlays').iterdir():
             self.assertNotIn('OVERLAY-SETS', json.dumps(build(overlay)), overlay.name)
+
+    def test_health_only_overlay_grants_one_cephcluster_and_nothing_else(self):
+        objects = build(ACCESS/'overlays/re8ch')
+        rules = self.rules(objects)
+        self.assertEqual(len(rules), 1)
+        self.assertEqual(rules[0][1], {'apiGroups': ['ceph.rook.io'], 'resources': ['cephclusters'],
+                                       'resourceNames': ['rook-ceph'], 'verbs': ['get']})
+        self.assertFalse([o for o in objects if o['kind'].startswith('Cluster')])
 
 
 if __name__ == '__main__':

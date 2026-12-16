@@ -68,6 +68,7 @@ jobs:
           CUSTOMER_RECORD_NAMESPACE: '${{ secrets.CUSTOMER_RECORD_NAMESPACE }}'
           CUSTOMER_RECORD_NAME: '${{ secrets.CUSTOMER_RECORD_NAME }}'
           CUSTOMER_KUBE_API_TLS_NAME: '${{ secrets.CUSTOMER_KUBE_API_TLS_NAME }}'
+          SCOPE: ${{ matrix.scope || 'full' }}
         run: |
           set -euo pipefail
           curl -fsS --get -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --data-urlencode "audience=$EXECUTOR_AUDIENCE" \
@@ -75,15 +76,25 @@ jobs:
           token="$(jq -r .value "$RUNNER_TEMP/oidc.json")"; echo "::add-mask::$token"; rm "$RUNNER_TEMP/oidc.json"
           export KUBECONFIG="$RUNNER_TEMP/usage.kubeconfig"
           EXECUTOR_TOKEN="$token" python customers/report_transport.py
-          test "$(kubectl auth can-i get /version)" = yes
-          test "$(kubectl auth can-i list nodes)" = yes
-          test "$(kubectl auth can-i get configmap/$CUSTOMER_RECORD_NAME -n $CUSTOMER_RECORD_NAMESPACE)" = yes
-          for denied in 'get secrets -A' 'list pods -A' 'patch nodes' 'impersonate users' "list configmaps -n $CUSTOMER_RECORD_NAMESPACE" "get configmap/unrelated-report-probe -n $CUSTOMER_RECORD_NAMESPACE" "patch configmap/$CUSTOMER_RECORD_NAME -n $CUSTOMER_RECORD_NAMESPACE"; do
+          for denied in 'get secrets -A' 'list pods -A' 'patch nodes' 'impersonate users' 'list configmaps -A' 'create configmaps -A'; do
             read -r -a request <<<"$denied"; test "$(kubectl auth can-i "${request[@]}")" = no
           done
+          if [[ "$SCOPE" == full ]]; then
+            test "$(kubectl auth can-i get /version)" = yes
+            test "$(kubectl auth can-i list nodes)" = yes
+            test "$(kubectl auth can-i get configmap/$CUSTOMER_RECORD_NAME -n $CUSTOMER_RECORD_NAMESPACE)" = yes
+            for denied in "list configmaps -n $CUSTOMER_RECORD_NAMESPACE" "get configmap/unrelated-report-probe -n $CUSTOMER_RECORD_NAMESPACE" "patch configmap/$CUSTOMER_RECORD_NAME -n $CUSTOMER_RECORD_NAMESPACE"; do
+              read -r -a request <<<"$denied"; test "$(kubectl auth can-i "${request[@]}")" = no
+            done
+          else
+            # Health-only customers grant no node, version or record reads.
+            for denied in 'list nodes' 'get configmaps -A'; do
+              read -r -a request <<<"$denied"; test "$(kubectl auth can-i "${request[@]}")" = no
+            done
+          fi
           echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
       - name: Summarize usage (raw API output never leaves memory)
-        if: matrix.transport != 'ssh'
+        if: matrix.transport != 'ssh' && matrix.scope != 'health'
         env:
           CUSTOMER: ${{ matrix.id }}
           CUSTOMER_RECORD_NAMESPACE: '${{ secrets.CUSTOMER_RECORD_NAMESPACE }}'
@@ -112,6 +123,7 @@ jobs:
           CUSTOMER_CEPHCLUSTER_NAME: '${{ secrets.CUSTOMER_CEPHCLUSTER_NAME }}'
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/usage"
           if [[ -z "$CUSTOMER_CEPHCLUSTER_NAME" ]]; then
             echo 'Health grant not configured; component badges stay "no component report".'
             exit 0
