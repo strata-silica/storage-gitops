@@ -197,7 +197,7 @@ on stderr. These records omit credentials and response bodies.
 A robot's repository listing does not prove artifact read, OCI push or pull.
 
 The operator sets STORAGE_HARBOR_SINKS outside Git. Each alias maps to
-`registry` (exact HTTPS origin), `project`, `plan` (pull, build-push or account)
+`registry` (exact HTTPS origin), `project`, `plan` (pull, build-push, build-tools or account)
 and `directory` (dedicated absolute, non-symlink, owner-only directory outside
 any checkout). Account destinations use an empty project. Credential delivery
 atomically writes a mode 0600 Docker config.json or account.json. A Docker
@@ -267,3 +267,9 @@ Supply raw path values. Use repeated --query for distinct query keys,
 Named writes require --confirm. Create and rotate robots with the private
 delivery commands above. Treat authenticated responses as private. Registry
 manifest and layer transfers use the OCI client and its own login.
+
+The opt-in Harbor `build-tools` plan extends `build-push` with SBOM creation
+and reading, tag creation, listing and deletion, and project log listing.
+Use a separate matching sink. This grants tag removal and log visibility
+across the selected project. It grants no artifact deletion or global audit
+access. Existing robots retain their current grants.

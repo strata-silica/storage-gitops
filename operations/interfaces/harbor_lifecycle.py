@@ -157,3 +157,73 @@ def retire_identities(request):
             raise RuntimeError("unexpected fixture identity")
         request("DELETE", path, 200)
         request("GET", path, 404)
+
+
+def robot_tools(request):
+    """Run as a disposable project robot. Keep cleanup authority separate."""
+    import base64
+    import re
+    from harbor_access import scopes
+    from verify_harbor import verify
+
+    project = "hot-" + uuid.uuid4().hex[:16]
+    base = "projects/" + project
+    repo = base + "/repositories/storage-interface-smoke"
+    request("POST", "projects", 201, dict(project_name=project, metadata={"public": "false"}))
+    try:
+        if request("GET", base, 200)["metadata"]["public"] != "false":
+            raise RuntimeError("private project required")
+        robot = request("POST", "robots", 201, dict(
+            name="tools", level="project", duration=1,
+            permissions=[dict(kind="project", namespace=project, access=scopes("build-tools"))]))
+        rid = "robots/" + str(int(robot["id"]))
+        try:
+            auth = base64.b64encode((robot["name"] + ":" + robot["secret"]).encode()).decode()
+
+            def call(method, path, expected, body=None):
+                code, _, raw = exchange(ORIGIN, "/api/v2.0/" + path, method,
+                                        json.dumps(body).encode() if body else None,
+                                        {"Authorization": "Basic " + auth, "Content-Type": "application/json"})
+                print(json.dumps(dict(caller="project-robot", method=method, path=path, status=code)), flush=True)
+                if code != expected:
+                    raise RuntimeError("unexpected robot response")
+                if method == "GET" and code == 200:
+                    return json.loads(raw)
+
+            result = verify(dict(registry=ORIGIN, project=project, username=robot["name"],
+                                 password=robot["secret"]), project)
+            digest = result["manifestDigest"]
+            artifact = repo + "/artifacts/" + digest
+            call("POST", artifact + "/tags", 201, {"name": "candidate"})
+            alias = repo + "/artifacts/candidate"
+            if call("GET", alias, 200)["digest"] != digest:
+                raise RuntimeError("tag mismatch")
+            call("DELETE", artifact + "/tags/candidate", 200)
+            call("GET", alias, 404)
+            if call("GET", artifact, 200)["digest"] != digest:
+                raise RuntimeError("original missing")
+            call("POST", artifact + "/scan", 202, {"scan_type": "sbom"})
+            for _ in range(40):
+                row = call("GET", artifact + "?with_sbom_overview=true", 200)
+                report = row.get("sbom_overview") or {}
+                if report.get("scan_status") in ("Success", "Error", "Stopped"):
+                    break
+                time.sleep(4)
+            sbom = (report.get("scan_status") == "Success" and
+                    bool(re.fullmatch("sha256:[0-9a-f]{64}", report.get("sbom_digest") or "")))
+            logs = call("GET", base + "/auditlog-exts?page=1&page_size=100", 200)
+            matched = any(x.get("username") == robot["name"] and
+                          result["repository"] in x.get("resource", "") for x in logs)
+            print(json.dumps(dict(tagVerified=True, sbomVerified=sbom, auditMatched=matched,
+                                  auditCount=len(logs), scanStatus=report.get("scan_status"))))
+            if not (sbom and matched):
+                raise RuntimeError("robot evidence incomplete")
+        finally:
+            request("DELETE", rid, 200)
+            request("GET", rid, 404)
+    finally:
+        if any(x["name"] == project + "/storage-interface-smoke"
+               for x in request("GET", base + "/repositories", 200)):
+            request("DELETE", repo, 200)
+        request("DELETE", base, 200)
+        request("GET", base, 404)

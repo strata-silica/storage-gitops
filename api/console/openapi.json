@@ -2537,7 +2537,8 @@
                     "type": "string",
                     "enum": [
                       "pull",
-                      "build-push"
+                      "build-push",
+                      "build-tools"
                     ]
                   },
                   "days": {
@@ -2642,7 +2643,8 @@
                     "type": "string",
                     "enum": [
                       "pull",
-                      "build-push"
+                      "build-push",
+                      "build-tools"
                     ]
                   },
                   "sink": {
