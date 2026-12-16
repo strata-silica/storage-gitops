@@ -133,3 +133,27 @@ def cleanup_fixture(request, digest):
     request("DELETE", path, 200)
     request("GET", path, 404)
     request("GET", root + original, 404)
+
+
+def retire_identities(request):
+    """Exact retired test mappings from #190, without any caller-selected IDs."""
+    import hashlib
+    expected = {22: 'e554e723026c3df95aaecc7b1d009b0f911ad2b926e23a03864c80828b75b309', 23: '0eebb527c603b59d57d687b0ba9a4c2d64bc64c761f68738a21c7bcffcffbfbd', 24: '7969c9074549ac048161d87d24d6d481d9f94809a16dd6aca65f38771b61a026', 25: '9442c38e5918de120a92a397ce2636fb9fbb9d6cf8447d031d6fbce7d807c8d9', 26: '3fa2b2bd91c12ebd4091c7aa8aef5ac12ca20c9690b625dd0326617b4183093e', 27: '44a489b17b8a820d0bb25b800700bc834a8f194866ba190697dfad17505e708d'}
+    for page in range(1, 101):
+        projects = request("GET", f"projects?page={page}&page_size=100", 200)
+        if not isinstance(projects, list) or any(p.get("owner_id") in expected for p in projects):
+            raise RuntimeError("fixture ownership unresolved")
+        if len(projects) < 100:
+            break
+    else:
+        raise RuntimeError("truncated project inventory")
+    for uid, digest in expected.items():
+        path = "users/" + str(uid)
+        row = request("GET", path, 200)
+        email = row["email"]
+        if (row["user_id"] != uid or row["sysadmin_flag"] is not False
+                or email != row["username"] or not email.endswith("@example.invalid")
+                or hashlib.sha256(email.encode()).hexdigest() != digest):
+            raise RuntimeError("unexpected fixture identity")
+        request("DELETE", path, 200)
+        request("GET", path, 404)

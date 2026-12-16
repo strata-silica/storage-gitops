@@ -274,6 +274,10 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "retire-identities":
+        from harbor_lifecycle import retire_identities
+        retire_identities(request)
+        return
     if mode == "cleanup-fixture":
         from harbor_lifecycle import cleanup_fixture
         cleanup_fixture(request, os.environ.get("MANIFEST_DIGEST", ""))
