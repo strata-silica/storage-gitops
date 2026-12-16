@@ -262,7 +262,12 @@ def operator_check():
             headers,
         )
         observe(method, path, status)
-        # Retry only transient gateway failures on reads.
+        # Only retry a rejected fixture read or deletion, never a creation.
+        if (mode in ("robot-tools", "retire-tools") and method in ("GET", "DELETE")
+                and status == 401):
+            time.sleep(6)
+            status, _, raw = exchange(ORIGIN, "/api/v2.0/" + path, method, None, headers)
+            observe(method, path, status)
         if method == "GET" and status in (502, 503, 504):
             time.sleep(3)
             status, _, raw = exchange(
@@ -274,6 +279,10 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "retire-tools":
+        from harbor_lifecycle import retire_tools
+        retire_tools(request)
+        return
     if mode == "robot-tools":
         from harbor_lifecycle import robot_tools
         robot_tools(request)
