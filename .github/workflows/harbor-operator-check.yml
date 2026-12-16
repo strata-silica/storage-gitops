@@ -12,7 +12,7 @@ on:
         default: ''
       mode:
         type: choice
-        options: [readiness, probe, repair-re8ch-build, issue-pull, issue-observer, generate-sbom, lifecycle, cleanup-fixture, retire-identities, robot-tools]
+        options: [readiness, probe, repair-re8ch-build, issue-pull, issue-observer, generate-sbom, lifecycle, cleanup-fixture, retire-identities, robot-tools, retire-tools]
         default: readiness
         required: true
 permissions: {contents: read}

@@ -227,3 +227,47 @@ def robot_tools(request):
             request("DELETE", repo, 200)
         request("DELETE", base, 200)
         request("GET", base, 404)
+
+
+def retire_tools(request):
+    """Resume cleanup of the exact synthetic resources from run 49687178143."""
+    name = "hot-a4779a44770c4cb1"
+    base = "projects/" + name
+    robot = "robots/217691"
+    repo = base + "/repositories/storage-interface-smoke"
+    digest = "sha256:eeb72aaa1f9b8d923da61e5567481ddf6a4abbf5726281affb6df15aff1bc3c7"
+
+    def read(path):
+        try:
+            return request("GET", path, 200)
+        except RuntimeError as exc:
+            if str(exc) != f"GET {path} returned HTTP 404":
+                raise
+            return None
+
+    row = read(robot)
+    if row is not None:
+        if (row["id"] != 217691 or row["level"] != "project"
+                or not row["name"].endswith(name + "+tools")
+                or [p["namespace"] for p in row["permissions"]] != [name]):
+            raise RuntimeError("unexpected fixture robot")
+        request("DELETE", robot, 200)
+        request("GET", robot, 404)
+    project = read(base)
+    if project is None:
+        return
+    if project["name"] != name or project["metadata"]["public"] != "false":
+        raise RuntimeError("unexpected fixture project")
+    if read(repo) is not None:
+        artifacts = request("GET", repo + "/artifacts?page_size=100", 200)
+        if any(a["digest"] != digest for a in artifacts):
+            raise RuntimeError("unexpected fixture content")
+        if artifacts:
+            request("DELETE", repo + "/artifacts/" + digest, 200)
+        if read(repo) is not None:
+            request("DELETE", repo, 200)
+        request("GET", repo, 404)
+    if request("GET", base + "/repositories", 200) != []:
+        raise RuntimeError("project still populated")
+    request("DELETE", base, 200)
+    request("GET", base, 404)
