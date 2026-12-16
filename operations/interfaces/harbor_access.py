@@ -679,7 +679,7 @@ def execute(op, args):
         meta = call("GET", base)
         if meta.get("name") != project:
             raise ValueError("project mismatch")
-        query = "robots?q=level%3Dproject%2Cproject_id%3D" + str(
+        query = "robots?q=Level%3Dproject%2CProjectID%3D" + str(
             int(meta["project_id"])
         )
         page = call("GET", query + "&page=" + str(args["page"]) + "&page_size=100")
