@@ -7,12 +7,12 @@ on:
         type: string
         default: ''
       manifest_digest:
-        description: Immutable RE8CH tool-recovery-acceptance digest for SBOM generation
+        description: Exact RE8CH acceptance digest for SBOM or reviewed fixture cleanup
         type: string
         default: ''
       mode:
         type: choice
-        options: [readiness, probe, repair-re8ch-build, issue-pull, issue-observer, generate-sbom, lifecycle]
+        options: [readiness, probe, repair-re8ch-build, issue-pull, issue-observer, generate-sbom, lifecycle, cleanup-fixture]
         default: readiness
         required: true
 permissions: {contents: read}

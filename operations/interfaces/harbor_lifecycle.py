@@ -93,3 +93,37 @@ def exercise(password):
             record("fixture removed", "operator", False)
     if errors:
         raise RuntimeError("failed checks " + ", ".join(errors))
+
+
+def cleanup_fixture(request, digest):
+    # Reviewed one-use object from the tenant hot check in #186.
+    if digest != "sha256:5a25b0304bd1b1e2ecbd2119ce4fefdb29929e65ae49fe1f18349d57a7a0e44e":
+        raise RuntimeError("unapproved fixture")
+    original = "hot-6292e8e2f0ea41"
+    alias = original + "-alias"
+    repository = "re8ch/storage-interface-smoke"
+    root = "projects/re8ch/repositories/storage-interface-smoke/artifacts/"
+    path = root + digest
+
+    def verify():
+        row = request("GET", path, 200)
+        if (row.get("digest") != digest or row.get("repository_name") != repository
+                or row["extra_attrs"]["config"]["Labels"]["strata.hot"] != original):
+            raise RuntimeError("fixture identity mismatch")
+        tags = {t["name"] for t in row["tags"]}
+        if tags not in ({original}, {original, alias}):
+            raise RuntimeError("fixture tag drift")
+        return tags
+
+    if alias not in verify():
+        request("GET", root + alias, 404)
+        request("POST", path + "/tags", 201, {"name": alias})
+    if alias not in verify() or request("GET", root + alias, 200)["digest"] != digest:
+        raise RuntimeError("alias unconfirmed")
+    request("DELETE", path + "/tags/" + alias, 200)
+    request("GET", root + alias, 404)
+    if verify() != {original}:
+        raise RuntimeError("unexpected aliases")
+    request("DELETE", path, 200)
+    request("GET", path, 404)
+    request("GET", root + original, 404)

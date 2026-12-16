@@ -274,6 +274,10 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "cleanup-fixture":
+        from harbor_lifecycle import cleanup_fixture
+        cleanup_fixture(request, os.environ.get("MANIFEST_DIGEST", ""))
+        return
     if mode == "lifecycle":
         from harbor_lifecycle import exercise
         exercise(password)
