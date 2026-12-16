@@ -147,3 +147,8 @@ class Readiness(unittest.TestCase):
         refs.pop(0)
         with self.assertRaises(RuntimeError):
             generate_sbom(read, top)
+
+    def test_cleanup_rejects_foreign_digests(self):
+        from harbor_lifecycle import cleanup_fixture
+        with self.assertRaises(RuntimeError):
+            cleanup_fixture(lambda *a: self.fail("called registry"), "sha256:" + "a"*64)
