@@ -16,3 +16,19 @@ Use `storagectl images list --group core` for Harbor, Rook, Ceph, CSI, Rclone an
 Preflight evidence contains a revision, lock hash, hashed target labels and per-digest results. A live pull can use local layers. Only the separate empty-store jobs test cold transfer. A successful pull proves availability on the observed node at that instant. No historical check grants deployment.
 
 Rclone consumers may set STORAGE_RCLONE_NAMESPACE and STORAGE_RCLONE_DEPLOYMENT (defaults storage-rclone and rclone) or configure an external API endpoint. Storage does not deploy the consuming application.
+
+## Initialize RE8CH probe bindings
+
+Use a clean checkout of the supplier's reviewed main branch. Supply the complete
+customer-approved HTTPS origin map in `STORAGE_PROBE_TARGETS` and the matching
+adapter credential in `STORAGE_PROBE_AUTH` through a protected process environment.
+Do not paste either value into a command or issue. Check the aliases against
+the eligible customer node inventory before running the probe.
+
+Run `python3 operations/interfaces/bind_customer_probes.py` to exercise real CRI
+pulls on all supplied adapters. Add `--apply` only for initial provisioning.
+It repeats the checks, checks for existing bindings, then initializes both
+executor environments before admission. GitHub writes are separate operations.
+If interrupted, inspect binding names and repair partial provisioning through
+the customer credential process. The command does not rotate existing secrets.
+Run the independent Customer runtime pull gate before dispatching reconciliation.
