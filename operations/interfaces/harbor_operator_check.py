@@ -232,6 +232,26 @@ def generate_sbom(request, digest):
     raise RuntimeError("native SBOM not completed")
 
 
+def membership_readiness(request):
+    project = request("GET", "projects/31", 200)
+    if (project.get("project_id") != 31 or project.get("name") != "re8ch"
+            or project.get("metadata", {}).get("public") not in ("false", False)):
+        raise RuntimeError("unexpected project")
+    user = request("GET", "users/19", 200)
+    meta = user.get("oidc_user_meta") or {}
+    permissions = request("GET", "users/current/permissions?scope=%2Fproject%2F31&relative=true", 200)
+    members = request("GET", "projects/31/members?page=1&page_size=100", 200)
+    return dict(
+        subjectVisible=user.get("user_id") == 19 and meta.get("user_id") == 19
+        and bool(re.fullmatch(r"[0-9a-f-]{36}https://db-rw[.]re8ch[.]com/auth/v1",
+                              meta.get("subiss") or "")),
+        explicitCreate=any(p.get("resource") == "member" and p.get("action") == "create"
+                           for p in permissions),
+        memberOnFirstPage=any(m.get("entity_type") == "u" and m.get("entity_id") == 19
+                              for m in members),
+    )
+
+
 def operator_check():
     binding = os.environ.pop("OPERATOR_BINDING", "")
     if not binding:
@@ -279,6 +299,9 @@ def operator_check():
         return json.loads(raw) if raw.strip() else {}
 
     mode = os.environ.get("CHECK_MODE", "probe")
+    if mode == "membership-readiness":
+        print(json.dumps(membership_readiness(request)))
+        return
     if mode == "retire-tools":
         from harbor_lifecycle import retire_tools
         retire_tools(request)
