@@ -162,3 +162,23 @@ class Readiness(unittest.TestCase):
             return dict(user_id=22, email="other@example.invalid", username="other@example.invalid", sysadmin_flag=False)
         with self.assertRaises(RuntimeError):
             retire_identities(request)
+
+
+class MembershipReadiness(unittest.TestCase):
+    def test_read_only_redacted(self):
+        from harbor_operator_check import membership_readiness
+
+        def request(method, path, status):
+            self.assertEqual((method, status), ("GET", 200))
+            if path == "projects/31":
+                return dict(project_id=31, name="re8ch", metadata=dict(public="false"))
+            if path == "users/19":
+                return dict(user_id=19)
+            if "permissions" in path:
+                return [dict(resource="member", action="create")]
+            return []
+
+        self.assertEqual(membership_readiness(request), dict(
+            subjectVisible=False, explicitCreate=True, memberOnFirstPage=False))
+        with self.assertRaises(RuntimeError):
+            membership_readiness(lambda *_: {})
