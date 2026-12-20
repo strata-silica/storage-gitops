@@ -6,14 +6,29 @@ import json
 import re
 import threading
 
+import agent_policy
 import resources
 import workflow
 
 OPERATIONS = {resources.operation_id(op): op for op in resources.OPS}
 
 
+def review_migration(request):
+    # This operator-only task never writes a device, even with a receipt.
+    import sys
+    directory = str(agent_policy.ROOT / "scripts")
+    if directory not in sys.path:
+        sys.path.insert(0, directory)
+    from storage_migration import migration
+    return migration(request)
+
+
+OPERATIONS["storage_migration_review"] = "migration review"
+
+
 class TaskStore:
-    def __init__(self, bridge, directory, slots):
+    def __init__(self, bridge, directory, slots, prices=None):
+        self.prices = prices
         self.bridge = bridge
         self.directory = directory
         self.slots = slots
@@ -43,11 +58,14 @@ class TaskStore:
     def submit(self, operation_id, parameters, key):
         if (
             not re.fullmatch("[A-Za-z0-9._-]{8,128}", key)
+            or not isinstance(operation_id, str)
+            or not isinstance(parameters, dict)
             or operation_id not in OPERATIONS
         ):
             raise ValueError("invalid task key or operation")
         op = OPERATIONS[operation_id]
-        resources.validate(op, parameters)
+        if op != "migration review":
+            resources.validate(op, parameters)
         task_id = hashlib.sha256(key.encode()).hexdigest()
         body = json.dumps(
             [operation_id, parameters], sort_keys=True, separators=(",", ":")
@@ -68,6 +86,7 @@ class TaskStore:
                 owner = path.with_suffix(".lock").open("a")
                 fcntl.flock(owner, fcntl.LOCK_EX)
                 receipt = {
+                    "quote": agent_policy.quote(operation_id, self.prices),
                     "id": task_id,
                     "operationId": operation_id,
                     "state": "pending",
@@ -93,7 +112,17 @@ class TaskStore:
                 record["state"] = "running"
                 workflow.save(path, record)
                 try:
-                    code, result = resources.run(self.bridge, op, parameters)
+                    if op == "migration review":
+                        try:
+                            plan = review_migration(parameters)
+                        except ValueError:
+                            result, code = {}, 400
+                        else:
+                            record["migration"] = plan
+                            code = 200
+                            result = {"state": "verified" if plan.get("verified") else "preview"}
+                    else:
+                        code, result = resources.run(self.bridge, op, parameters)
                     if "nativeStatus" in result:
                         record["nativeStatus"] = result["nativeStatus"]
                     if code >= 500 or code == 408:

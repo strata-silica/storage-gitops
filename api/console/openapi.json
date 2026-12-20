@@ -126,6 +126,14 @@
           },
           "statusURL": {
             "type": "string"
+          },
+          "quote": {
+            "type": "object",
+            "description": "Frozen admission price rules in Credits, not proof of settlement."
+          },
+          "migration": {
+            "type": "object",
+            "description": "Computed headroom or comparison of supplied receipts."
           }
         }
       }
@@ -2966,7 +2974,7 @@
       "post": {
         "operationId": "submitStorageTask",
         "summary": "Run an existing resource operation asynchronously",
-        "description": "Use the operationId below and its existing request fields as string parameters. Use one private state directory per operator and provider context. Retries require the same key and input. No raw results or credentials are stored. Submitted work requires provider readback. Inspect unknown outcomes before any new submission.",
+        "description": "Use the operationId below and its existing request fields as string parameters. Use one private state directory per operator and provider context. Retries require the same key and input. No raw results or credentials are stored. Submitted work requires provider readback. Inspect unknown outcomes before any new submission. For storage_migration_review pass the migration JSON object as parameters. This checks supplied records only and never migrates data. The task quote is an estimate, not a ledger receipt.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -3021,14 +3029,59 @@
                       "storage_transfer_verify",
                       "storage_volume_create",
                       "storage_volume_inspect",
-                      "storage_volume_list"
+                      "storage_volume_list",
+                      "storage_migration_review"
                     ]
                   },
                   "parameters": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string"
-                    }
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "records",
+                          "source",
+                          "target",
+                          "reserveBytes",
+                          "rateBytesPerSecond",
+                          "dryRun"
+                        ],
+                        "description": "See storage-migration.schema.json alongside this document.",
+                        "properties": {
+                          "records": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "dryRun": {
+                            "type": "boolean"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "reserveBytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "rateBytesPerSecond": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "result": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    ]
                   }
                 }
               }

@@ -21,7 +21,8 @@ from urllib.request import Request, HTTPSHandler, build_opener
 import storagectl
 import workflow
 import resources
-from console_tasks import TaskStore
+from console_tasks import TaskStore, OPERATIONS
+import agent_policy
 
 ROOT=Path(__file__).resolve().parents[2]
 LIMIT=32*1024*1024
@@ -182,12 +183,12 @@ def projected(provider,origin):
     return value
 
 
-def handler(bridge,session,reports,launch=None):
+def handler(bridge,session,reports,launch=None,prices=None):
     launch=launch or secrets.token_urlsafe(32)
     launch_used=False
     launch_lock=threading.Lock()
     slots=threading.BoundedSemaphore(4)
-    tasks=TaskStore(bridge,reports/'tasks',slots)
+    tasks=TaskStore(bridge,reports/'tasks',slots,prices)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         @property
@@ -338,7 +339,12 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--port',type=int,default=0)
     provider_options(p)
     p.add_argument('--state-dir',type=Path,default=Path.home()/'.local/state/strata-storage/workflows');p.add_argument('--scalar-bundle',type=Path)
+    p.add_argument('--prices',type=Path,help='Trusted JSON price overrides by task operation ID, estimates only')
     a=p.parse_args(argv)
+    prices = {} if a.prices is None else json.loads(a.prices.read_text())
+    if not isinstance(prices, dict) or set(prices) - OPERATIONS.keys():
+        p.error("expected prices keyed by supported task operations")
+    agent_policy.quote("validate", prices)
     if a.scalar_bundle:
         import publish_reference
         publish_reference.renderer(ROOT/'assets/scalar.js',a.scalar_bundle)
@@ -349,7 +355,7 @@ def main(argv=None):
                 report['state']='unknown'
                 workflow.save(path,report)
     launch=secrets.token_urlsafe(32)
-    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Bridge(a),secrets.token_urlsafe(32),a.state_dir,launch))
+    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler(Bridge(a),secrets.token_urlsafe(32),a.state_dir,launch,prices))
     print('Storage operator console (one-time private launch URL): http://127.0.0.1:'+str(server.server_port)+'/?launch='+launch,flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
