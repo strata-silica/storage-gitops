@@ -162,3 +162,17 @@ the operator archives or removes them. Following the
 state-changing test runs again even when matching evidence exists.
 
 [Runtime images and CRI admission](runtime-images.md)
+
+### Offline evidence review
+
+Run from the source checkout with the same private HOT CHECK history and explicit run IDs.
+
+```sh
+python3 operations/interfaces/protocol_evidence.py \
+  --bucket "$BUCKET_RUN" --artifact "$OCI_RUN" --cephfs "$CEPHFS_RUN" \
+  --rclone "$RCLONE_RUN" --csi csi-acceptance.json
+```
+
+Exit zero requires four authenticated HOT CHECK receipts with ordered CRUD and cleanup, including both S3 to CephFS copy receipts, a structurally complete CSI lab report for RBD and CephFS, and the Rclone binary HTTP PUT/GET schema. The unsigned lab file must come from a trusted run of operations/components/csi_acceptance.py. Missing or invalid evidence exits nonzero. Output omits identifiers and paths.
+
+Review target hashes, revisions and times separately. Receipts can span installations and dates. This historical review never authorizes reuse or establishes current health. HTTP remains untested until a consumer uploads and retrieves matching bytes with scoped capabilities and confirms cleanup independently.
