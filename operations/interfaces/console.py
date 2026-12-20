@@ -21,6 +21,7 @@ from urllib.request import Request, HTTPSHandler, build_opener
 import storagectl
 import workflow
 import resources
+from console_tasks import TaskStore
 
 ROOT=Path(__file__).resolve().parents[2]
 LIMIT=32*1024*1024
@@ -186,6 +187,7 @@ def handler(bridge,session,reports,launch=None):
     launch_used=False
     launch_lock=threading.Lock()
     slots=threading.BoundedSemaphore(4)
+    tasks=TaskStore(bridge,reports/'tasks',slots)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         @property
@@ -261,6 +263,16 @@ def handler(bridge,session,reports,launch=None):
                     if len(parts)!=4 or parts[2] not in ('harbor','rook','ceph','rclone'):raise ValueError('known native provider required')
                     status,headers,raw=bridge.native(parts[2],'/'+parts[3],self.command,data,dict(self.headers))
                     return self.reply(status,raw,headers)
+                if path == '/v1/tasks' and self.command == 'POST':
+                    if self.headers.get_content_type() != 'application/json':
+                        return self.reply(415, {'error': 'JSON required'})
+                    keys = self.headers.get_all('Idempotency-Key', [])
+                    body = json.loads(data or b'{}')
+                    if len(keys) != 1 or not isinstance(body, dict) or set(body) != {'operationId', 'parameters'}:
+                        return self.reply(400, {'error': 'one key, operationId and parameters required'})
+                    return self.reply(*tasks.submit(body['operationId'], body['parameters'], keys[0]))
+                if self.command == 'GET' and re.fullmatch('/v1/tasks/[0-9a-f]{64}', path):
+                    return self.reply(*tasks.status(path.rsplit('/', 1)[1]))
                 if path in resources.ROUTES:
                     query=parse_qs(urlsplit(self.path).query,keep_blank_values=True)
                     return self.reply(*resources.http(bridge,path,self.command,query,data))

@@ -161,6 +161,10 @@ SCHEMAS = {
 }
 
 
+def operation_id(op):
+    return "storage_" + op.replace(" ", "_").replace("-", "_")
+
+
 def contracts():
     paths = {}
     for op, (provider, _, fields, body) in OPS.items():
@@ -170,7 +174,7 @@ def contracts():
         }
         item = {
             "tags": [op.split()[0]],
-            "operationId": "storage_" + op.replace(" ", "_").replace("-", "_"),
+            "operationId": operation_id(op),
             "summary": op + " via " + provider,
             "responses": {
                 "200": {
@@ -235,8 +239,8 @@ def contracts():
     return paths
 
 
-def run(bridge, op, values):
-    provider, path, fields, mapping = OPS[op]
+def validate(op, values):
+    provider, _, fields, _ = OPS[op]
     if not isinstance(values, dict) or set(values) != set(fields.split()):
         raise ValueError("required fields: " + fields)
     for k, v in values.items():
@@ -250,6 +254,22 @@ def run(bridge, op, values):
         src, dst = values["source"], values["destination"]
         if any((a + "/").startswith(b + "/") for a, b in [(src, dst), (dst, src)]):
             raise ValueError("overlapping paths")
+    if "size" in values:
+        size_bytes(values["size"])
+
+
+def size_bytes(value):
+    number, unit = re.fullmatch(r"([0-9]+)(.*)", value).groups()
+    size = int(number) * 1024 ** ["", "Ki", "Mi", "Gi", "Ti"].index(unit)
+    if size >= 2**63:
+        raise ValueError("size overflow")
+    return size
+
+
+def run(bridge, op, values):
+    validate(op, values)
+    provider, path, _, mapping = OPS[op]
+    if provider == "rclone":
         action = op.split()[1]
         if action != "verify":
             bridge.command(
@@ -285,12 +305,7 @@ def run(bridge, op, values):
             for k, v in mapping.items()
         }
         if "size" in payload:
-            number, unit = re.fullmatch(r"([0-9]+)(.*)", payload["size"]).groups()
-            payload["size"] = int(number) * 1024 ** ["", "Ki", "Mi", "Gi", "Ti"].index(
-                unit
-            )
-            if payload["size"] >= 2**63:
-                raise ValueError("size overflow")
+            payload["size"] = size_bytes(payload["size"])
         data = json.dumps(payload).encode()
 
     def call(url):

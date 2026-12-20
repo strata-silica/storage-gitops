@@ -24,6 +24,7 @@
   "api/NOTICE.md",
   "operations/interfaces/verify_harbor.py",
   "operations/interfaces/console.py",
+  "operations/interfaces/console_tasks.py",
   "operations/interfaces/harbor_access.py",
   "operations/interfaces/harbor_identity.py",
   "operations/interfaces/workflow.py",
