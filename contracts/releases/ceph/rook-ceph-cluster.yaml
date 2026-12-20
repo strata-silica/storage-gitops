@@ -18,7 +18,7 @@ spec:
     chartOCI: oci://ghcr.io/strata-silica/storage-gitops-chart/rook-ceph-cluster@sha256:a9068bbcd7136f7d4895c05c087563bfae5df24bccfedef3a1b721d5c58d37bc
     values:
     - path: clusters/re8ch/components/rook-ceph/cluster-values.yaml
-      digest: sha256:a7947bf993b58d449062d640c2b607b3d9c6dd8445582dc3dc519c7d3cd36a87
+      digest: sha256:6617dc271e69058090b44d8032d6371e148561ba3ba37a7dc62858311de7a120
     - path: clusters/re8ch/components/rook-ceph/cluster-values-production-encrypted.yaml
       digest: sha256:4fd9c352e2712b5b68e5326570ee86c1ef8cc36f443f56d07c93740b724c6679
   provenance:
