@@ -67,6 +67,12 @@ class Tasks(unittest.TestCase):
         self.assertEqual(other.submit(OP, PARAMS, KEY)[1]["state"], "unknown")
         self.bridge.native.assert_called_once()
 
+    def test_receipt_path_requires_exact_lowercase_digest(self):
+        for value in ("../report", "a" * 63, "A" * 64, "a " * 32, "/" + "a" * 63):
+            with self.assertRaises(ValueError):
+                self.store.status(value)
+        self.assertEqual(self.store.status("0" * 64)[0], 404)
+
     def test_transfer_and_failure_states(self):
         _, task = self.store.submit(
             "storage_transfer_backup", {"source": "a:dir", "destination": "b:dir"}, KEY

@@ -21,7 +21,7 @@ class TaskStore:
     def status(self, task_id):
         if not re.fullmatch("[0-9a-f]{64}", task_id):
             raise ValueError("invalid task id")
-        path = self.directory / (task_id + ".json")
+        path = self.directory / (bytes.fromhex(task_id).hex() + ".json")
         if not path.exists():
             return 404, {"error": "unknown task"}
         record = json.loads(path.read_text())
