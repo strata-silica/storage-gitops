@@ -58,8 +58,13 @@ def contract(console, app):
     }
     routes = []
     for source in (console, app):
-        doc["components"]["schemas"].update(source["components"]["schemas"])
+        schemas = dict(source["components"]["schemas"])
+        if source is console:
+            schemas.pop("TaskReceipt", None)
+        doc["components"]["schemas"].update(schemas)
         for path, methods in source["paths"].items():
+            if source is console and path in {"/v1/tasks", "/v1/tasks/{id}"}:
+                continue
             if path in doc["paths"] or not path.startswith("/v1/"):
                 raise ValueError("invalid operation path")
             doc["paths"][path] = {}

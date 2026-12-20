@@ -18,6 +18,9 @@ class Public(TestCase):
             ]
         )
         self.assertEqual(len(routes), 61)
+        self.assertNotIn("/v1/tasks", spec["paths"])
+        self.assertNotIn("/v1/tasks/{id}", spec["paths"])
+        self.assertNotIn("TaskReceipt", spec["components"]["schemas"])
         with s.Server(("127.0.0.1", 0), s.Handler) as srv:
             srv.routes = routes
             srv.doc = spec
