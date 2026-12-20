@@ -61,9 +61,9 @@ spec:
   renderer: helm
   targetCluster: re8ch
   targetNamespace: rook-ceph
-  contractDigest: sha256:dba1c670f9c91e8698adf2f092a65c97345f72c1463f01d2820d1fff92019606
+  contractDigest: sha256:2d3f6aeec47a93b1dfadcc6f68cb0fb232be477e93a9e48045d44b276edf4c75
   chartDigest: sha256:2c7c4bf4930318e2375c9e65eb763e5f5df8973da9e5db88dbc6383e79a2e314
-  valuesDigest: sha256:cf60e05e957a0e88caee8acd81963f33c2280c9b7dc1f1c692d96e931f9762ff
+  valuesDigest: sha256:f3e152be22d39bd82e75c32938b453aab6ea646d62bd0b56fabaaac31c0d45bc
   bundleRepository: oci://ghcr.io/strata-silica/storage-gitops-release/rook-ceph-cluster
   dependencies:
   - rook-ceph
