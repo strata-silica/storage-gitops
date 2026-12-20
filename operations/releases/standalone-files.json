@@ -29,6 +29,7 @@
   "operations/interfaces/workflow.py",
   "operations/interfaces/workflow_cli.py",
   "operations/interfaces/publish_reference.py",
+  "operations/interfaces/agent_policy.py",
   "api/scalar.lock.json",
   "api/SCALAR-LICENSE.txt",
   "api/standard.json",
