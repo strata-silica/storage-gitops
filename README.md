@@ -6,7 +6,7 @@
 
 Independent Kubernetes storage with Rook and Ceph, OCI hosting with Harbor, and external storage through Rclone.
 
-[Get started](https://strata-silica.github.io/storage-gitops/) · [Scalar](https://strata-silica.github.io/storage-gitops/api-reference/) · [Releases](https://github.com/strata-silica/storage-gitops/releases) · [GHCR](https://github.com/orgs/strata-silica/packages) · [Attestations](https://github.com/strata-silica/storage-gitops/attestations) · [Wiki](https://github.com/strata-silica/storage-gitops/wiki) · [Discussions](https://github.com/strata-silica/storage-gitops/discussions)
+[Website](https://stsil.com/en/) · [Get started](https://strata-silica.github.io/storage-gitops/) · [Scalar](https://strata-silica.github.io/storage-gitops/api-reference/) · [Releases](https://github.com/strata-silica/storage-gitops/releases) · [GHCR](https://github.com/orgs/strata-silica/packages) · [Attestations](https://github.com/strata-silica/storage-gitops/attestations) · [Wiki](https://github.com/strata-silica/storage-gitops/wiki) · [Discussions](https://github.com/orgs/strata-silica/discussions)
 
 <!-- gitops-status:start -->
 [![Reconcile](https://github.com/strata-silica/storage-gitops/actions/workflows/customer-reconcile.yml/badge.svg?branch=main)](https://github.com/strata-silica/storage-gitops/actions/workflows/customer-reconcile.yml?query=branch%3Amain)
@@ -25,4 +25,10 @@ Install on release or customer request. Scheduled checks only observe. Deploymen
 
 [storagectl](docs/storage-api.md) · [Install](docs/standalone-storage.md) · [Release policy](docs/version-delivery.md) · [GitOps apply](docs/gitops-apply.md) · [Status](https://github.com/strata-silica/storage-gitops/actions/workflows/customer-status.yml)
 
-[长期产品建设与外部接入验收指标](docs/hybrid-acceptance.zh.md)
+## Operate
+
+- [Harbor administration](docs/infrastructure-interfaces.md#harbor-runtime-administration): `storagectl harbor` manages projects, members and robots directly in Harbor. It never writes Git or Kubernetes desired state.
+- [Provider-managed OCI namespaces](docs/storage-api.md#provider-managed-oci-namespaces) and [offline evidence review](docs/storage-api.md#offline-evidence-review)
+- [R640 storage inventory](docs/storage-inventory.md): validate a layered disk-to-dataset snapshot offline
+- [Probe bindings](docs/runtime-images.md#initialize-re8ch-probe-bindings): required before customer reconcile admission
+- [Storage console](https://stsil.com/console/) · [RE8CH entry](https://stsil.com/re8ch)

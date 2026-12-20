@@ -11,8 +11,15 @@
 - [Installation](https://github.com/strata-silica/storage-gitops/blob/main/docs/standalone-storage.md)
 - [GitOps apply flow](https://github.com/strata-silica/storage-gitops/blob/main/docs/gitops-apply.md)
 - [GitOps apply 流程](https://github.com/strata-silica/storage-gitops/blob/main/docs/gitops-apply.zh.md)
+- [Harbor runtime administration](https://github.com/strata-silica/storage-gitops/blob/main/docs/infrastructure-interfaces.md#harbor-runtime-administration): storagectl harbor calls Harbor directly and never writes Git
+- [Storage API and storagectl](https://github.com/strata-silica/storage-gitops/blob/main/docs/storage-api.md)
+- [R640 storage inventory](https://github.com/strata-silica/storage-gitops/blob/main/docs/storage-inventory.md)
+- [Product website](https://stsil.com/en/)
+- [Storage console](https://stsil.com/console/)
+- [RE8CH service discovery](https://api.stsil.com/re8ch/v1/services)
 - [Discussions](https://github.com/orgs/strata-silica/discussions)
 - [Runtime evidence](https://github.com/strata-silica/storage-gitops/wiki)
+- [Agent context sources](https://github.com/strata-silica/storage-gitops/wiki/Agent-context-sources)
 - [Verified releases](https://github.com/strata-silica/storage-gitops/releases)
 
 Use customer-authorized endpoints. Historical evidence cannot establish current health.
