@@ -54,5 +54,5 @@ charts:
     sha256: sha256:4fd9c352e2712b5b68e5326570ee86c1ef8cc36f443f56d07c93740b724c6679
   images:
     quay.io/ceph/ceph:v20.2.2: quay.io/ceph/ceph@sha256:6b4b5ae33acd3d736eb26d2a19238bce71a22f9cfb99cca887ba6312d0957644
-  mirrorDigest: sha256:a9068bbcd7136f7d4895c05c087563bfae5df24bccfedef3a1b721d5c58d37bc
-  bundleDigest: sha256:75fca5db27bc79fa331b98b607dadd3edb5405c3453777776c77ebe2cf2b64ee
+  mirrorDigest: sha256:a86ef83236cc91d6a8f0b754fd0208352d8b92803ba0613f86d7c5db38396306
+  bundleDigest: sha256:df78bb6b3f0d2a7f5948a7f3622e4da125eecd164fdbc50ceea613b74cfbb283
