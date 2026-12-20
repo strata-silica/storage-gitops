@@ -331,6 +331,14 @@ cephObjectStores:
           size: 1
           requireSafeReplicaSize: false
       gateway:
+        placement:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: ["r640"]
         hostNetwork: false
         instances: 1
         port: 8080
