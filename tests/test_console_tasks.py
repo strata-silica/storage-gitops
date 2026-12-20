@@ -31,6 +31,26 @@ class Tasks(unittest.TestCase):
         self.assertTrue(self.slots.acquire(timeout=3))
         self.slots.release()
 
+    def test_preview_freezes_prices_and_keeps_private_inventory_out(self):
+        from tests.test_storage_migration import request
+        op = "storage_migration_review"
+        prices = {op: {"success": 7}}
+        store = tasks.TaskStore(self.bridge, self.root, self.slots, prices)
+        body = request()
+        code, task = store.submit(op, body, KEY)
+        self.assertEqual(code, 202)
+        self.wait()
+        prices[op]["success"] = 2
+        code, result = store.submit(op, body, KEY)
+        self.assertEqual(code, 200)
+        self.assertEqual(result["quote"]["rules"]["success"], 7)
+        self.assertEqual(result["state"], "preview")
+        self.assertEqual(result["migration"]["copyBytes"], 75)
+        self.assertNotIn("records", json.dumps(result))
+        self.assertEqual(store.submit(op, dict(body, reserveBytes=88), KEY)[0], 409)
+        self.bridge.native.assert_not_called()
+        self.bridge.command.assert_not_called()
+
     def test_duplicate_clients_conflict_capacity_and_recovery(self):
         entered, release = threading.Event(), threading.Event()
 
