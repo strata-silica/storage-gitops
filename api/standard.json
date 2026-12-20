@@ -51,9 +51,9 @@
     {
       "id": "console",
       "path": "api/console/openapi.json",
-      "sha256": "d2eed6ac4c9382d9d1b7d53c47ee86003b13f83fdb14b7cf564d7f6b69058e1a",
-      "paths": 54,
-      "operations": 54
+      "sha256": "4da76cea810ec16e3e31f2fe6a2540017903fc8037eb920f632ba6b871f122ad",
+      "paths": 56,
+      "operations": 56
     },
     {
       "id": "app",

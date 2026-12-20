@@ -24,6 +24,7 @@
   "api/NOTICE.md",
   "operations/interfaces/verify_harbor.py",
   "operations/interfaces/console.py",
+  "operations/interfaces/console_tasks.py",
   "operations/interfaces/harbor_access.py",
   "operations/interfaces/harbor_identity.py",
   "operations/interfaces/workflow.py",
@@ -48,5 +49,8 @@
   "operations/interfaces/image_gate.py",
   "operations/interfaces/runtime_probe.py",
   "operations/images/lock.json",
-  "docs/runtime-images.md"
+  "docs/runtime-images.md",
+  "scripts/storage_inventory.py",
+  "scripts/storage_migration.py",
+  "schemas/storage-migration.schema.json"
 ]

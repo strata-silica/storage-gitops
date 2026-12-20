@@ -27,6 +27,10 @@ def install(source, prefix, scalar_bundle=None):
     (library / 'operations/interfaces').mkdir(parents=True, exist_ok=True)
     shutil.copytree(source / 'api', library / 'api', dirs_exist_ok=True)
     shutil.copytree(source/'operations/interfaces',library/'operations/interfaces',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__'))
+    for item in ("scripts/storage_inventory.py", "scripts/storage_migration.py",
+                 "schemas/storage-migration.schema.json"):
+        (library/item).parent.mkdir(exist_ok=True)
+        shutil.copyfile(source/item, library/item)
     images = library / 'operations/images'
     images.mkdir(exist_ok=True)
     shutil.copyfile(source/'operations/images/lock.json', images/'lock.json')

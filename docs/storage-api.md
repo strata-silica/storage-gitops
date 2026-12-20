@@ -176,3 +176,25 @@ python3 operations/interfaces/protocol_evidence.py \
 Exit zero requires four authenticated HOT CHECK receipts with ordered CRUD and cleanup, including both S3 to CephFS copy receipts, a structurally complete CSI lab report for RBD and CephFS, and the Rclone binary HTTP PUT/GET schema. The unsigned lab file must come from a trusted run of operations/components/csi_acceptance.py. Missing or invalid evidence exits nonzero. Output omits identifiers and paths.
 
 Review target hashes, revisions and times separately. Receipts can span installations and dates. This historical review never authorizes reuse or establishes current health. HTTP remains untested until a consumer uploads and retrieves matching bytes with scoped capabilities and confirms cleanup independently.
+
+## Agent task submission and migration review
+
+Read the [machine-readable operation index](https://strata-silica.github.io/storage-gitops/api/agent.json).
+Resolve each schema relative to the index, verify its SHA-256 and use the JSON pointer.
+The authenticated operator console accepts only IDs in the POST /v1/tasks operationId enum.
+Use one private state directory per operator and provider context. No credential belongs in a task body.
+
+Start the installed client with `storagectl console --prices /path/to/rules.json` or omit
+the option for default prices. Use the one-time local launch URL and same-origin session.
+A trusted JSON price file can contain e.g. `{"storage_migration_review":{"success":2,"query":0}}`.
+Admission freezes the effective rules and version. Credits are integers. Reserve, failure,
+cancelled and query default to zero, success to one, refundPercent to 100 and billChildren
+to false. Local quotes do not debit a ledger or grant access.
+
+Submit POST /v1/tasks with Content-Type application/json and a unique Idempotency-Key.
+For `storage_migration_review` pass [the migration request](../schemas/storage-migration.schema.json)
+as parameters. The caller chooses the target. dryRun=true computes expected headroom and
+minimum duration. dryRun=false checks a supplied receipt against that same pre-copy inventory.
+Neither mode copies, deletes or verifies a live device. Use opaque resource aliases.
+Poll the returned statusURL. On a lost response, repeat the same key and body. A changed
+body conflicts. An unknown mutation requires native readback before further action.
