@@ -38,7 +38,7 @@ customer-status.yml          安装完成后及每 6 小时只读巡检
 
 1. **版本号**：同时更新 CLI 版本与 [`customers/version.json`](../customers/version.json)，见 [版本交付](version-delivery.md)。tag 不可变，不要移动或重建。
 2. **防陈旧派发**：每个写入工作流都接受 `expected_revision`，与运行时的 `GITHUB_SHA` 不一致即拒绝执行。
-3. **准入先于写入**：镜像拉取门禁失败时，不会获取写入锁，详见 [运行时镜像](runtime-images.md)。
+3. **准入先于写入**：镜像拉取门禁失败时，不会获取写入锁，详见 [运行时镜像](runtime-images.md)。门禁需要客户批准的探针绑定（executor Environment 中的 `STORAGE_PROBE_TARGETS` 与 `STORAGE_PROBE_AUTH`）。绑定缺失时准入以 `target_binding_missing` 失败，不写入任何内容。首次绑定用 [`bind_customer_probes.py`](runtime-images.md#initialize-re8ch-probe-bindings) 完成。
 4. **串行**：并发组 `storage-invited-install` 与 `ceph-runtime-operations` 都不会取消进行中的运行。
 
 ## 手动操作入口
@@ -53,12 +53,15 @@ customer-status.yml          安装完成后及每 6 小时只读巡检
 | Ceph 组件只读观察 | `gh workflow run ceph-static-release.yml --ref main -f release=rook-ceph -f action=observe -f execute=false` |
 | Ceph 组件 SSA 准入预检（不写入） | `gh workflow run ceph-static-release.yml --ref main -f release=rook-ceph -f action=reconcile -f execute=false` |
 | Harbor 只读状态 | `gh workflow run storage-static-release.yml --ref main -f contract=contracts/releases/main-domain/main-data-storage-harbor.yaml -f status_only=true` |
+| 受监督的 RE8CH Harbor 检查 | `gh workflow run harbor-operator-check.yml --ref main -f mode=readiness` |
 
 `storage-static-release.yml` 的 `mode`：
 
 - `publish`：编译、签名并发布新的 bundle，再按需执行。
 - `reconcile`：重放已接受 digest，可用 `expected_accepted_digest` 作为前置条件。
 - `reset`：用已认证的 `reuse_digest` 与 `reuse_source_commit` 清除阻塞。
+
+`harbor-operator-check.yml` 默认 `readiness`。其它模式（如 `membership-readiness`、`probe`、`generate-sbom`、`lifecycle`、`cleanup-fixture`）通过运维绑定只作用于临时测试对象或指定 digest，不改 Kubernetes 期望状态。
 
 `ceph-static-release.yml` 的 `action` 还包括 `force-reconcile`、`suspend`、`resume`、`reset` 和 `rollback`。`rollback` 必须同时提供 `approved_digest` 与 `approval_ref`。不会回退客户数据。
 
@@ -77,7 +80,11 @@ customer-status.yml          安装完成后及每 6 小时只读巡检
 | 运行状态（customer-status） | 观测时刻的工作负载就绪情况 | 业务功能可用 |
 | 功能验收（smoke / HOT CHECK） | 某次实测的业务结果 | 之后仍然可用 |
 
-README 中的客户部署表由 [`customers/deployments.json`](../customers/deployments.json) 生成，每一列对应一层证据，不能互相替代。
+README 中的客户部署表由 `operations/customers/readme_table.py` 从 [`customers/customers.json`](../customers/customers.json) 生成，只列 `relationship: customer` 的客户。每一列对应一层证据，不能互相替代。
+
+## GitOps 之外的运行时管理
+
+`storagectl harbor` 直接调用 Harbor 管理账号、成员和机器人，不派发工作流、不写 Git，也不改 Kubernetes 期望状态，因此不属于本流程。见 [Harbor 运行时管理](infrastructure-interfaces.md#harbor-runtime-administration)（英文）。
 
 ## 独立客户
 
@@ -85,4 +92,4 @@ README 中的客户部署表由 [`customers/deployments.json`](../customers/depl
 
 ## 相关文档
 
-[版本交付](version-delivery.md) · [运行时镜像与准入](runtime-images.md) · [独立部署](standalone-storage.md) · [组件资格](component-qualification.md) · [Wiki](https://github.com/strata-silica/storage-gitops/wiki) · [Discussions](https://github.com/strata-silica/storage-gitops/discussions)
+[版本交付](version-delivery.md) · [运行时镜像与准入](runtime-images.md) · [独立部署](standalone-storage.md) · [组件资格](component-qualification.md) · [Wiki](https://github.com/strata-silica/storage-gitops/wiki) · [Discussions](https://github.com/orgs/strata-silica/discussions)
