@@ -1,0 +1,45 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+INTERFACES = Path(__file__).resolve().parents[1] / "operations/interfaces"
+sys.path.insert(0, str(INTERFACES))
+import resources
+
+
+class ServicePlan(unittest.TestCase):
+    def test_cli(self):
+        needs = [
+            dict(name="upload", protocol="s3", capacity="4Gi"),
+            dict(name="images", protocol="oci"),
+            dict(name="cache", protocol="block", capacity="1Gi"),
+            dict(name="assets", protocol="posix", shared=True),
+        ]
+        data = dict(serviceRef="demo", requires=needs)
+        command = [sys.executable, INTERFACES / "storagectl.py", "plan"]
+        run = subprocess.run(command, text=True, input=json.dumps(data), capture_output=True, check=True)
+        result = json.loads(run.stdout)
+        needs.reverse()
+        self.assertEqual(result, resources.plan_service(data))
+        plans = result["plans"]
+        self.assertEqual([p["operation"] for p in plans], [
+            "filesystem create-share", "volume create", "registry create", "bucket create"])
+        self.assertEqual(plans[1]["capacityBytes"], 2**30)
+        self.assertTrue(plans[3]["requiresQuotaBinding"])
+        for plan in plans:
+            args = dict.fromkeys(plan["requiresBinding"], "fixture")
+            resources.validate(plan["operation"], dict(args, **plan["arguments"]))
+        bad = '{"serviceRef":"test","requires":[],"requires":[]}'
+        self.assertEqual(subprocess.run(command, input=bad, text=True, capture_output=True).returncode, 2)
+
+    def test_conflicts(self):
+        entry = dict(name="data", protocol="block")
+        for change in (dict(shared=True), dict(port=443), dict(existing="db"),
+                       dict(protocol="https"), dict(capacity="0"), dict(capacity="999999999Ti")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                resources.plan_service(dict(serviceRef="test", requires=[dict(entry, **change)]))
+        with self.assertRaises(ValueError):
+            resources.plan_service(dict(serviceRef="test", requires=[entry, dict(entry, protocol="s3")]))
+        self.assertEqual(resources.plan_service(dict(serviceRef="test", requires=[]))["plans"], [])
