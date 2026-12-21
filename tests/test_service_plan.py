@@ -34,6 +34,20 @@ class ServicePlan(unittest.TestCase):
         bad = '{"serviceRef":"test","requires":[],"requires":[]}'
         self.assertEqual(subprocess.run(command, input=bad, text=True, capture_output=True).returncode, 2)
 
+    def test_catalog_reference_is_not_a_resource_path(self):
+        need = dict(name="files", protocol="s3")
+        ref = "acme/search.v1"
+        result = resources.plan_service(dict(serviceRef=ref, requires=[need]))
+        self.assertEqual(result["serviceRef"], ref)
+        self.assertNotIn(ref, json.dumps(result["plans"]))
+        self.assertIn("name", result["plans"][0]["requiresBinding"])
+        for invalid in ("ab", "Acme/search.v1", "/search", "acme%2Fsearch", "a" * 129):
+            with self.subTest(ref=invalid), self.assertRaises(ValueError):
+                resources.plan_service(dict(serviceRef=invalid, requires=[need]))
+        for name in (ref, "../files", "acme%2Ffiles", "files\\bad"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                resources.plan_service(dict(serviceRef=ref, requires=[dict(need, name=name)]))
+
     def test_conflicts(self):
         entry = dict(name="data", protocol="block")
         for change in (dict(shared=True), dict(port=443), dict(existing="db"),

@@ -412,6 +412,8 @@ def main(argv):
 
 
 # Only consumption requirements select storage. A published endpoint does not.
+# Catalog ServiceRef is opaque metadata, never a provider resource name.
+SERVICE_REF = r"^[a-z0-9][a-z0-9._/-]{2,127}$"
 STORAGE_PROTOCOLS = {
     "s3": "bucket create",
     "posix": "filesystem create-share",
@@ -424,7 +426,7 @@ def plan_service(service):
     if not isinstance(service, dict) or set(service) != {"serviceRef", "requires"}:
         raise ValueError("expected serviceRef and requires")
     ref, needs = service["serviceRef"], service["requires"]
-    if not isinstance(ref, str) or not re.fullmatch(NAME, ref):
+    if not isinstance(ref, str) or not re.fullmatch(SERVICE_REF, ref):
         raise ValueError("invalid serviceRef")
     if not isinstance(needs, list):
         raise ValueError("requires must be a list")

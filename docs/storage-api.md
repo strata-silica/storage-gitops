@@ -8,7 +8,7 @@ Run `storagectl plan --file service.json` or pipe UTF-8 JSON to `storagectl plan
 
 ```json
 {
-  "serviceRef": "demo",
+  "serviceRef": "acme/search.v1",
   "requires": [
     {"name": "uploads", "protocol": "s3"},
     {"name": "assets", "protocol": "posix", "shared": true},
@@ -18,7 +18,8 @@ Run `storagectl plan --file service.json` or pipe UTF-8 JSON to `storagectl plan
 }
 ```
 
-Declare only consumed dependencies. An empty list produces no storage operations.
+The Catalog service reference is opaque metadata. A slash in it never becomes
+a resource name or provider path. Declare only consumed dependencies. An empty list produces no storage operations.
 The planner maps S3 to a bucket, POSIX to a filesystem share, block to a volume
 and OCI to a private registry project. Each name is a logical dependency within
 the service. Duplicate names, unsupported protocols, shared block access and
