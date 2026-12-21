@@ -2,6 +2,36 @@
 
 The [versioned standard](../api/standard.json) indexes complete, fingerprinted provider schemas and first-party control interfaces. [Scalar](https://strata-silica.github.io/storage-gitops/api-reference/) runs a pinned, self-hosted renderer with no hosted proxy, telemetry or saved authentication. Select your installation server and supply your own native credential. Public reference access does not grant customer access.
 
+## Plan storage from a service declaration
+
+Run `storagectl plan --file service.json` or pipe UTF-8 JSON to `storagectl plan`.
+
+```json
+{
+  "serviceRef": "acme/search.v1",
+  "requires": [
+    {"name": "uploads", "protocol": "s3"},
+    {"name": "assets", "protocol": "posix", "shared": true},
+    {"name": "cache", "protocol": "block", "capacity": "8Gi"},
+    {"name": "images", "protocol": "oci"}
+  ]
+}
+```
+
+The Catalog service reference is opaque metadata. A slash in it never becomes
+a resource name or provider path. Declare only consumed dependencies. An empty list produces no storage operations.
+The planner maps S3 to a bucket, POSIX to a filesystem share, block to a volume
+and OCI to a private registry project. Each name is a logical dependency within
+the service. Duplicate names, unsupported protocols, shared block access and
+fields such as ports or existing targets fail the whole plan.
+
+Planning is offline. `requiresBinding` lists arguments for the authenticated
+project to resolve, including the physical name and any placement or owner.
+Capacity uses bytes or Ki, Mi, Gi, Ti units. A volume accepts size directly.
+When `requiresQuotaBinding` is true, the project must enforce the requested
+quota separately before provisioning. No existing resources are adopted.
+The plan grants no access, executes no writes and records no charges.
+
 ## Native provider coverage
 
 Harbor retains all 203 operations from the upstream 2.15.1 schema, including projects, quotas, robot accounts, replication, retention, immutable tags, scanners, vulnerability reports, SBOM reports, signatures/accessories, audit logs and administration. A schema describes capabilities; the caller's native role determines which operations succeed. `storagectl harbor request` preserves native method, path, query and JSON body. Use `--header-env HEADER=ENV_NAME` for native custom headers without putting values in shell arguments. Basic robot credentials come from the documented environment variables. Do not store credentials in a workflow plan or repository.

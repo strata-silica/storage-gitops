@@ -409,3 +409,79 @@ def main(argv):
         )
     print(json.dumps(out))
     return int(status >= 400)
+
+
+# Only consumption requirements select storage. A published endpoint does not.
+# Catalog ServiceRef is opaque metadata, never a provider resource name.
+SERVICE_REF = r"^[a-z0-9][a-z0-9._/-]{2,127}$"
+STORAGE_PROTOCOLS = {
+    "s3": "bucket create",
+    "posix": "filesystem create-share",
+    "block": "volume create",
+    "oci": "registry create",
+}
+
+
+def plan_service(service):
+    if not isinstance(service, dict) or set(service) != {"serviceRef", "requires"}:
+        raise ValueError("expected serviceRef and requires")
+    ref, needs = service["serviceRef"], service["requires"]
+    if not isinstance(ref, str) or not re.fullmatch(SERVICE_REF, ref):
+        raise ValueError("invalid serviceRef")
+    if not isinstance(needs, list):
+        raise ValueError("requires must be a list")
+    plans = {}
+    for need in needs:
+        if not isinstance(need, dict) or need.keys() - {"name", "protocol", "shared", "capacity"}:
+            raise ValueError("unsupported requirement field")
+        name, protocol = need.get("name"), need.get("protocol")
+        if not isinstance(name, str) or not re.fullmatch(NAME, name) or name in plans:
+            raise ValueError("invalid or duplicate requirement name")
+        if not isinstance(protocol, str) or protocol not in STORAGE_PROTOCOLS:
+            raise ValueError("unsupported protocol")
+        if "shared" in need and (protocol not in ("posix", "block")
+                                 or type(need["shared"]) is not bool
+                                 or (protocol == "block" and need["shared"])):
+            raise ValueError("incompatible sharing requirement")
+        op = STORAGE_PROTOCOLS[protocol]
+        provider, _, fields, _ = OPS[op]
+        supplied = {}
+        plan = dict(requirement=need, operation=op, provider=provider, arguments=supplied)
+        if "capacity" in need:
+            size = need["capacity"]
+            if not isinstance(size, str) or not re.fullmatch(PATTERNS["size"], size):
+                raise ValueError("invalid capacity")
+            plan["capacityBytes"] = size_bytes(size)
+            if "size" in fields.split():
+                supplied["size"] = size
+            else:
+                # Never misrepresent an unbounded create as enforcing a quota.
+                plan["requiresQuotaBinding"] = True
+        plan["requiresBinding"] = [f for f in fields.split() if f not in supplied]
+        plans[name] = plan
+    return dict(serviceRef=ref, plans=[plans[k] for k in sorted(plans)])
+
+
+def plan_cli(argv):
+    import sys
+
+    parser = argparse.ArgumentParser(prog="storagectl plan")
+    parser.add_argument("--file", default="-", help="Service requirements JSON, default stdin")
+    args = parser.parse_args(argv)
+
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate JSON field")
+        return obj
+
+    try:
+        if args.file == "-":
+            raw = sys.stdin.read()
+        else:
+            with open(args.file, encoding="utf-8") as source:
+                raw = source.read()
+        result = plan_service(json.loads(raw, object_pairs_hook=unique))
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, sort_keys=True))
