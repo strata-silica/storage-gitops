@@ -228,3 +228,23 @@ minimum duration. dryRun=false checks a supplied receipt against that same pre-c
 Neither mode copies, deletes or verifies a live device. Use opaque resource aliases.
 Poll the returned statusURL. On a lost response, repeat the same key and body. A changed
 body conflicts. An unknown mutation requires native readback before further action.
+
+## Catalog discovery
+
+Publish only the OpenAPI 3.1 document at `/catalog/openapi.json` to the
+Catalog. The operation `strata_capabilities` takes no parameters and reports
+interface families, without resource inventory or operator status. The existing
+manager-only `/v1/capabilities` retains its UserHub authorization.
+
+Build the public-control image with `operations/public_control/requirements-catalog.txt`.
+Bind `https://strata-storage.service.re8ch.com` to the installation through
+Pillars. Mount a read-only `catalog-binding.json` alongside `server.py` only
+after approval. Set `activeOrgRef` to the installation's STORAGE_ORG, copy
+`ownerOrgRef`, `toolRef` and `bindingRef` from the approved binding, and set
+`jwks` to the invocation issuer's public JSON Web Key Set. Update the public
+keys with each issuer rotation. Never include a private key or session token.
+
+The endpoint accepts a signed RS256 invocation token with this installation's
+audience, exact binding and only `storage:capabilities:read` for at most five
+minutes. Missing configuration returns HTTP 503. Removing the binding file
+disables delegated reads without changing manager access.

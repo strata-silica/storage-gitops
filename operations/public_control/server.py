@@ -20,6 +20,134 @@ IMAGE_READS = {"storage_registry_summary", "storage_artifact_inspect"}
 CATALOG_ORIGIN = "https://catalog.re8ch.com"
 
 
+CATALOG_PATH = "/v1/catalog/capabilities"
+CATALOG_AUDIENCE = "https://strata-storage.service.re8ch.com"
+CATALOG_ISSUER = "https://tools.service.re8ch.com/invocation"
+CATALOG_SCOPE = "storage:capabilities:read"
+
+
+def catalog_contract():
+    return {
+        "openapi": "3.1.0",
+        "info": {"title": "Strata Catalog", "version": "1.0.0"},
+        "servers": [{"url": CATALOG_AUDIENCE}],
+        "security": [{"invocation": []}],
+        "components": {
+            "securitySchemes": {
+                "invocation": {
+                    "type": "http",
+                    "scheme": "bearer",
+                    "bearerFormat": "JWT",
+                }
+            }
+        },
+        "paths": {
+            CATALOG_PATH: {
+                "get": {
+                    "operationId": "strata_capabilities",
+                    "summary": "List supported storage interface families without operator state",
+                    "x-re8ch-scopes": [CATALOG_SCOPE],
+                    "responses": {
+                        "200": {
+                            "description": "Supported storage interfaces",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "additionalProperties": False,
+                                        "required": ["interfaces"],
+                                        "properties": {
+                                            "interfaces": {
+                                                "type": "array",
+                                                "items": {"type": "string"},
+                                            }
+                                        },
+                                    }
+                                }
+                            },
+                        },
+                        "401": {"description": "Invalid invocation token"},
+                        "403": {
+                            "description": "Invocation outside the registered binding"
+                        },
+                        "503": {"description": "No trusted binding available"},
+                    },
+                }
+            }
+        },
+    }
+
+
+def catalog_read(bearer, routes):
+    # The operator's UserHub token and the delegated provider token are disjoint.
+    unavailable = 503, {"error": "catalog_binding_unavailable"}
+    invalid = 401, {"error": "invalid_invocation"}
+    if not re.fullmatch(r"Bearer [A-Za-z0-9._-]{16,8192}", bearer):
+        return invalid
+    try:
+        import jwt
+
+        config = json.loads((ROOT / "catalog-binding.json").read_bytes())
+        if (
+            not ORG
+            or ORG == "admin"
+            or config["activeOrgRef"] != ORG
+            or not all(
+                isinstance(config[k], str) and config[k]
+                for k in ("ownerOrgRef", "bindingRef", "toolRef")
+            )
+        ):
+            return unavailable
+        keys = jwt.PyJWKSet.from_dict(config["jwks"]).keys
+    except (OSError, ImportError, KeyError, TypeError, ValueError, AttributeError):
+        return unavailable
+    except jwt.PyJWTError:
+        return unavailable
+    raw = bearer[7:]
+    try:
+        header = jwt.get_unverified_header(raw)
+        kid = header.get("kid")
+        trusted = [
+            key
+            for key in keys
+            if kid and key.key_id == kid and key.algorithm_name == "RS256"
+        ]
+        if len(trusted) != 1 or trusted[0].key.key_size < 2048:
+            return invalid
+        claims = jwt.decode(
+            raw,
+            trusted[0].key,
+            algorithms=["RS256"],
+            issuer=CATALOG_ISSUER,
+            audience=CATALOG_AUDIENCE,
+            options={"strict_aud": True, "require": ["iat", "exp", "sub", "jti"]},
+        )
+        if (
+            not claims["sub"]
+            or not claims["jti"]
+            or any(type(claims[k]) is not int for k in ("exp", "iat"))
+            or not 0 < claims["exp"] - claims["iat"] <= 300
+        ):
+            return invalid
+    except (jwt.PyJWTError, ValueError, TypeError, OverflowError):
+        return invalid
+    expected = {
+        "active_org_ref": ORG,
+        "owner_org_ref": config["ownerOrgRef"],
+        "binding_ref": config["bindingRef"],
+        "tool_ref": config["toolRef"],
+        "scopes": [CATALOG_SCOPE],
+    }
+    if any(claims.get(k) != value for k, value in expected.items()):
+        return 403, {"error": "invocation_outside_binding"}
+    families = {
+        name.split("_")[1]
+        for _, _, name in routes
+        if policy(name) == "resource-binding"
+    }
+    return 200, {"interfaces": sorted(families)}
+
+
 def policy(name):
     if name in IMAGE_READS:
         return "organization-member"
@@ -233,6 +361,15 @@ class Handler(BaseHTTPRequestHandler):
     def handle_request(self):
         path = urlsplit(self.path).path
         if self.command in ("GET", "HEAD"):
+            if path == "/catalog/openapi.json":
+                return self.respond(200, catalog_contract())
+            if path == CATALOG_PATH and self.command == "GET":
+                headers = self.headers.get_all("Authorization", [])
+                if len(headers) != 1:
+                    return self.respond(401, {"error": "bearer_required"})
+                if self.path != path:
+                    return self.respond(400, {"error": "no_parameters"})
+                return self.respond(*catalog_read(headers[0], self.server.routes))
             if path == "/healthz":
                 return self.respond(
                     200,
