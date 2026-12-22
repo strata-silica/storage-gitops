@@ -57,3 +57,20 @@ class ServicePlan(unittest.TestCase):
         with self.assertRaises(ValueError):
             resources.plan_service(dict(serviceRef="test", requires=[entry, dict(entry, protocol="s3")]))
         self.assertEqual(resources.plan_service(dict(serviceRef="test", requires=[]))["plans"], [])
+
+    def test_binding(self):
+        need = dict(name="data", protocol="block", capacity="1Gi")
+        service = dict(serviceRef="demo", requires=[need])
+        volume = dict(pool="tenant", name="data")
+        bindings = dict(serviceRef="demo", resources=dict(data=volume))
+        plan, = resources.bind_service(service, bindings)["plans"]
+        self.assertEqual(plan["arguments"], dict(volume, size="1Gi"))
+        self.assertEqual(plan["requiresBinding"], [])
+        for invalid in (dict(bindings, serviceRef="other"), dict(bindings, resources={}),
+                        dict(bindings, resources=dict(data=dict(volume, size="2Gi"))),
+                        dict(bindings, resources=dict(data=dict(volume, pool="../")))):
+            with self.assertRaises(ValueError):
+                resources.bind_service(service, invalid)
+        need["protocol"] = "s3"
+        with self.assertRaisesRegex(ValueError, "quota"):
+            resources.bind_service(service, bindings)
