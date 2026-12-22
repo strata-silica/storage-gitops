@@ -462,11 +462,35 @@ def plan_service(service):
     return dict(serviceRef=ref, plans=[plans[k] for k in sorted(plans)])
 
 
+def bind_service(service, bindings):
+    """Resolve provider arguments without granting authority or writing resources."""
+    result = plan_service(service)
+    plans = result["plans"]
+    if not isinstance(bindings, dict) or set(bindings) != {"serviceRef", "resources"}:
+        raise ValueError("expected serviceRef and resources")
+    entries = bindings["resources"]
+    if bindings["serviceRef"] != result["serviceRef"] or not isinstance(entries, dict):
+        raise ValueError("invalid service binding")
+    if set(entries) != {plan["requirement"]["name"] for plan in plans}:
+        raise ValueError("bindings must match requirements")
+    for plan in plans:
+        if plan.get("requiresQuotaBinding"):
+            raise ValueError("provider quota binding required")
+        entry = entries[plan["requirement"]["name"]]
+        if not isinstance(entry, dict) or set(entry) != set(plan["requiresBinding"]):
+            raise ValueError("invalid resource binding fields")
+        plan["arguments"].update(entry)
+        validate(plan["operation"], plan["arguments"])
+        plan["requiresBinding"] = []
+    return result
+
+
 def plan_cli(argv):
     import sys
 
     parser = argparse.ArgumentParser(prog="storagectl plan")
     parser.add_argument("--file", default="-", help="Service requirements JSON, default stdin")
+    parser.add_argument("--bindings", help="Validate provider bindings from JSON file")
     args = parser.parse_args(argv)
 
     def unique(pairs):
@@ -481,7 +505,12 @@ def plan_cli(argv):
         else:
             with open(args.file, encoding="utf-8") as source:
                 raw = source.read()
-        result = plan_service(json.loads(raw, object_pairs_hook=unique))
+        service = json.loads(raw, object_pairs_hook=unique)
+        if args.bindings:
+            with open(args.bindings, encoding="utf-8") as source:
+                result = bind_service(service, json.load(source, object_pairs_hook=unique))
+        else:
+            result = plan_service(service)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True))
