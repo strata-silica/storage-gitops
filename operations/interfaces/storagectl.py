@@ -212,6 +212,8 @@ def main(argv=None):
         import hotcheck
         return hotcheck.main(arguments[1:])
     import resources
+    if arguments[:1] == ["plan"]:
+        return resources.plan_cli(arguments[1:])
     groups = sorted({op.split()[0] for op in resources.OPS})
     if arguments and arguments[0] in groups:
         return resources.main(arguments)
@@ -226,6 +228,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', action='version', version='storagectl 1.5.0')
     commands = parser.add_subparsers(dest='service', required=True)
+    commands.add_parser("plan", help="Infer storage operations from service requirements offline")
     commands.add_parser("images",help="Resolve reviewed images and verify local CRI pulls")
     commands.add_parser("history",help="Inspect local HOT CHECK evidence")
     commands.add_parser("app",help="Authorize live Redis and ComfyUI operations")

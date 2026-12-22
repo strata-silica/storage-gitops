@@ -2,6 +2,36 @@
 
 The [versioned standard](../api/standard.json) indexes complete, fingerprinted provider schemas and first-party control interfaces. [Scalar](https://strata-silica.github.io/storage-gitops/api-reference/) runs a pinned, self-hosted renderer with no hosted proxy, telemetry or saved authentication. Select your installation server and supply your own native credential. Public reference access does not grant customer access.
 
+## Plan storage from a service declaration
+
+Run `storagectl plan --file service.json` or pipe UTF-8 JSON to `storagectl plan`.
+
+```json
+{
+  "serviceRef": "acme/search.v1",
+  "requires": [
+    {"name": "uploads", "protocol": "s3"},
+    {"name": "assets", "protocol": "posix", "shared": true},
+    {"name": "cache", "protocol": "block", "capacity": "8Gi"},
+    {"name": "images", "protocol": "oci"}
+  ]
+}
+```
+
+The Catalog service reference is opaque metadata. A slash in it never becomes
+a resource name or provider path. Declare only consumed dependencies. An empty list produces no storage operations.
+The planner maps S3 to a bucket, POSIX to a filesystem share, block to a volume
+and OCI to a private registry project. Each name is a logical dependency within
+the service. Duplicate names, unsupported protocols, shared block access and
+fields such as ports or existing targets fail the whole plan.
+
+Planning is offline. `requiresBinding` lists arguments for the authenticated
+project to resolve, including the physical name and any placement or owner.
+Capacity uses bytes or Ki, Mi, Gi, Ti units. A volume accepts size directly.
+When `requiresQuotaBinding` is true, the project must enforce the requested
+quota separately before provisioning. No existing resources are adopted.
+The plan grants no access, executes no writes and records no charges.
+
 ## Native provider coverage
 
 Harbor retains all 203 operations from the upstream 2.15.1 schema, including projects, quotas, robot accounts, replication, retention, immutable tags, scanners, vulnerability reports, SBOM reports, signatures/accessories, audit logs and administration. A schema describes capabilities; the caller's native role determines which operations succeed. `storagectl harbor request` preserves native method, path, query and JSON body. Use `--header-env HEADER=ENV_NAME` for native custom headers without putting values in shell arguments. Basic robot credentials come from the documented environment variables. Do not store credentials in a workflow plan or repository.
@@ -162,3 +192,73 @@ the operator archives or removes them. Following the
 state-changing test runs again even when matching evidence exists.
 
 [Runtime images and CRI admission](runtime-images.md)
+
+### Offline evidence review
+
+Run from the source checkout with the same private HOT CHECK history and explicit run IDs.
+
+```sh
+python3 operations/interfaces/protocol_evidence.py \
+  --bucket "$BUCKET_RUN" --artifact "$OCI_RUN" --cephfs "$CEPHFS_RUN" \
+  --rclone "$RCLONE_RUN" --csi csi-acceptance.json
+```
+
+Exit zero requires four authenticated HOT CHECK receipts with ordered CRUD and cleanup, including both S3 to CephFS copy receipts, a structurally complete CSI lab report for RBD and CephFS, and the Rclone binary HTTP PUT/GET schema. The unsigned lab file must come from a trusted run of operations/components/csi_acceptance.py. Missing or invalid evidence exits nonzero. Output omits identifiers and paths.
+
+Review target hashes, revisions and times separately. Receipts can span installations and dates. This historical review never authorizes reuse or establishes current health. HTTP remains untested until a consumer uploads and retrieves matching bytes with scoped capabilities and confirms cleanup independently.
+
+## Agent task submission and migration review
+
+Read the [machine-readable operation index](https://strata-silica.github.io/storage-gitops/api/agent.json).
+Resolve each schema relative to the index, verify its SHA-256 and use the JSON pointer.
+The authenticated operator console accepts only IDs in the POST /v1/tasks operationId enum.
+Use one private state directory per operator and provider context. No credential belongs in a task body.
+
+Start the installed client with `storagectl console --prices /path/to/rules.json` or omit
+the option for default prices. Use the one-time local launch URL and same-origin session.
+A trusted JSON price file can contain e.g. `{"storage_migration_review":{"success":2,"query":0}}`.
+Admission freezes the effective rules and version. Credits are integers. Reserve, failure,
+cancelled and query default to zero, success to one, refundPercent to 100 and billChildren
+to false. Local quotes do not debit a ledger or grant access.
+
+Submit POST /v1/tasks with Content-Type application/json and a unique Idempotency-Key.
+For `storage_migration_review` pass [the migration request](../schemas/storage-migration.schema.json)
+as parameters. The caller chooses the target. dryRun=true computes expected headroom and
+minimum duration. dryRun=false checks a supplied receipt against that same pre-copy inventory.
+Neither mode copies, deletes or verifies a live device. Use opaque resource aliases.
+Poll the returned statusURL. On a lost response, repeat the same key and body. A changed
+body conflicts. An unknown mutation requires native readback before further action.
+
+## Catalog discovery
+
+Publish only the OpenAPI 3.1 document at `/catalog/openapi.json` to the
+Catalog. The operation `strata_capabilities` takes no parameters and reports
+interface families, without resource inventory or operator status. The existing
+manager-only `/v1/capabilities` retains its UserHub authorization.
+
+Build the public-control image with `operations/public_control/requirements-catalog.txt`.
+Bind `https://strata-storage.service.re8ch.com` to the installation through
+Pillars. Mount a read-only `catalog-binding.json` alongside `server.py` only
+after approval. Set `activeOrgRef` to the installation's STORAGE_ORG, copy
+`ownerOrgRef`, `toolRef` and `bindingRef` from the approved binding, and set
+`jwks` to the invocation issuer's public JSON Web Key Set. Update the public
+keys with each issuer rotation. Never include a private key or session token.
+
+The endpoint accepts a signed RS256 invocation token with this installation's
+audience, exact binding and only `storage:capabilities:read` for at most five
+minutes. Missing configuration returns HTTP 503. Removing the binding file
+disables delegated reads without changing manager access.
+
+For existing isolated installations with cryptography already installed, use
+the same read-only volume as the Bifurcate collector. Download the reviewed
+wheel at packaging time with
+`python -m pip download --only-binary :all: --no-deps -r operations/public_control/requirements-catalog.txt`.
+Mount `pyjwt-2.15.1-py3-none-any.whl` as binary data alongside `server.py`.
+Startup checks its pinned SHA-256 before adding it to the Python path. No
+runtime package download is required.
+
+Request HTTPS audience `strata-storage.service.re8ch.com` through the
+installation's public service owner. Declare GET paths
+`/catalog/openapi.json` and `/v1/catalog/capabilities` to Service
+`re8ch-default/strata-storage`, port 8080, without redirects or rewrites.
+The existing apps domain is not the token audience.

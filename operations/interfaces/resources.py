@@ -161,6 +161,10 @@ SCHEMAS = {
 }
 
 
+def operation_id(op):
+    return "storage_" + op.replace(" ", "_").replace("-", "_")
+
+
 def contracts():
     paths = {}
     for op, (provider, _, fields, body) in OPS.items():
@@ -170,7 +174,7 @@ def contracts():
         }
         item = {
             "tags": [op.split()[0]],
-            "operationId": "storage_" + op.replace(" ", "_").replace("-", "_"),
+            "operationId": operation_id(op),
             "summary": op + " via " + provider,
             "responses": {
                 "200": {
@@ -235,8 +239,8 @@ def contracts():
     return paths
 
 
-def run(bridge, op, values):
-    provider, path, fields, mapping = OPS[op]
+def validate(op, values):
+    provider, _, fields, _ = OPS[op]
     if not isinstance(values, dict) or set(values) != set(fields.split()):
         raise ValueError("required fields: " + fields)
     for k, v in values.items():
@@ -250,6 +254,22 @@ def run(bridge, op, values):
         src, dst = values["source"], values["destination"]
         if any((a + "/").startswith(b + "/") for a, b in [(src, dst), (dst, src)]):
             raise ValueError("overlapping paths")
+    if "size" in values:
+        size_bytes(values["size"])
+
+
+def size_bytes(value):
+    number, unit = re.fullmatch(r"([0-9]+)(.*)", value).groups()
+    size = int(number) * 1024 ** ["", "Ki", "Mi", "Gi", "Ti"].index(unit)
+    if size >= 2**63:
+        raise ValueError("size overflow")
+    return size
+
+
+def run(bridge, op, values):
+    validate(op, values)
+    provider, path, _, mapping = OPS[op]
+    if provider == "rclone":
         action = op.split()[1]
         if action != "verify":
             bridge.command(
@@ -285,12 +305,7 @@ def run(bridge, op, values):
             for k, v in mapping.items()
         }
         if "size" in payload:
-            number, unit = re.fullmatch(r"([0-9]+)(.*)", payload["size"]).groups()
-            payload["size"] = int(number) * 1024 ** ["", "Ki", "Mi", "Gi", "Ti"].index(
-                unit
-            )
-            if payload["size"] >= 2**63:
-                raise ValueError("size overflow")
+            payload["size"] = size_bytes(payload["size"])
         data = json.dumps(payload).encode()
 
     def call(url):
@@ -394,3 +409,108 @@ def main(argv):
         )
     print(json.dumps(out))
     return int(status >= 400)
+
+
+# Only consumption requirements select storage. A published endpoint does not.
+# Catalog ServiceRef is opaque metadata, never a provider resource name.
+SERVICE_REF = r"^[a-z0-9][a-z0-9._/-]{2,127}$"
+STORAGE_PROTOCOLS = {
+    "s3": "bucket create",
+    "posix": "filesystem create-share",
+    "block": "volume create",
+    "oci": "registry create",
+}
+
+
+def plan_service(service):
+    if not isinstance(service, dict) or set(service) != {"serviceRef", "requires"}:
+        raise ValueError("expected serviceRef and requires")
+    ref, needs = service["serviceRef"], service["requires"]
+    if not isinstance(ref, str) or not re.fullmatch(SERVICE_REF, ref):
+        raise ValueError("invalid serviceRef")
+    if not isinstance(needs, list):
+        raise ValueError("requires must be a list")
+    plans = {}
+    for need in needs:
+        if not isinstance(need, dict) or need.keys() - {"name", "protocol", "shared", "capacity"}:
+            raise ValueError("unsupported requirement field")
+        name, protocol = need.get("name"), need.get("protocol")
+        if not isinstance(name, str) or not re.fullmatch(NAME, name) or name in plans:
+            raise ValueError("invalid or duplicate requirement name")
+        if not isinstance(protocol, str) or protocol not in STORAGE_PROTOCOLS:
+            raise ValueError("unsupported protocol")
+        if "shared" in need and (protocol not in ("posix", "block")
+                                 or type(need["shared"]) is not bool
+                                 or (protocol == "block" and need["shared"])):
+            raise ValueError("incompatible sharing requirement")
+        op = STORAGE_PROTOCOLS[protocol]
+        provider, _, fields, _ = OPS[op]
+        supplied = {}
+        plan = dict(requirement=need, operation=op, provider=provider, arguments=supplied)
+        if "capacity" in need:
+            size = need["capacity"]
+            if not isinstance(size, str) or not re.fullmatch(PATTERNS["size"], size):
+                raise ValueError("invalid capacity")
+            plan["capacityBytes"] = size_bytes(size)
+            if "size" in fields.split():
+                supplied["size"] = size
+            else:
+                # Never misrepresent an unbounded create as enforcing a quota.
+                plan["requiresQuotaBinding"] = True
+        plan["requiresBinding"] = [f for f in fields.split() if f not in supplied]
+        plans[name] = plan
+    return dict(serviceRef=ref, plans=[plans[k] for k in sorted(plans)])
+
+
+def bind_service(service, bindings):
+    """Resolve provider arguments without granting authority or writing resources."""
+    result = plan_service(service)
+    plans = result["plans"]
+    if not isinstance(bindings, dict) or set(bindings) != {"serviceRef", "resources"}:
+        raise ValueError("expected serviceRef and resources")
+    entries = bindings["resources"]
+    if bindings["serviceRef"] != result["serviceRef"] or not isinstance(entries, dict):
+        raise ValueError("invalid service binding")
+    if set(entries) != {plan["requirement"]["name"] for plan in plans}:
+        raise ValueError("bindings must match requirements")
+    for plan in plans:
+        if plan.get("requiresQuotaBinding"):
+            raise ValueError("provider quota binding required")
+        entry = entries[plan["requirement"]["name"]]
+        if not isinstance(entry, dict) or set(entry) != set(plan["requiresBinding"]):
+            raise ValueError("invalid resource binding fields")
+        plan["arguments"].update(entry)
+        validate(plan["operation"], plan["arguments"])
+        plan["requiresBinding"] = []
+    return result
+
+
+def plan_cli(argv):
+    import sys
+
+    parser = argparse.ArgumentParser(prog="storagectl plan")
+    parser.add_argument("--file", default="-", help="Service requirements JSON, default stdin")
+    parser.add_argument("--bindings", help="Validate provider bindings from JSON file")
+    args = parser.parse_args(argv)
+
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate JSON field")
+        return obj
+
+    try:
+        if args.file == "-":
+            raw = sys.stdin.read()
+        else:
+            with open(args.file, encoding="utf-8") as source:
+                raw = source.read()
+        service = json.loads(raw, object_pairs_hook=unique)
+        if args.bindings:
+            with open(args.bindings, encoding="utf-8") as source:
+                result = bind_service(service, json.load(source, object_pairs_hook=unique))
+        else:
+            result = plan_service(service)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, sort_keys=True))

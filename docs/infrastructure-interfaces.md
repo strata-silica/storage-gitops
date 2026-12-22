@@ -179,11 +179,25 @@ Inject STORAGE_HARBOR_URL (an HTTPS origin), STORAGE_HARBOR_USER and
 STORAGE_HARBOR_PASSWORD into the trusted operator process through its managed
 credential service. Never expose them to the browser or to a consumer.
 The normal native provider bridge keeps its separate caller identity.
-Harbor's authentication mode controls whether local user creation is allowed.
-Use project membership for existing OIDC users.
+Run `storagectl harbor account login` to check RE8CH Harbor OIDC discovery
+and obtain the login and password self-service links. It prints no session or
+redirect parameters. Discovery cannot prove personal login or a password change.
+Complete first sign-in at Harbor through Biziops. Local account creation and
+deletion require database authentication.
+
+For personal commands set `STORAGE_HARBOR_CALLER=personal` and
+`STORAGE_HARBOR_URL=https://registry.re8ch.com`. Supply `HARBOR_PERSONAL_USER`
+and the personal `HARBOR_CLI_SECRET` using a protected process environment.
+Never pass the Biziops password. The client verifies the current non-admin
+Harbor identity before project, member and robot operations. It cannot fall
+back to operator credentials. Harbor enforces the caller's actual project
+permissions. Verify access separately as the recipient after sharing.
+Set `STORAGE_HARBOR_TRACE=1` for method, target, caller type and HTTP status
+on stderr. These records omit credentials and response bodies.
+A robot's repository listing does not prove artifact read, OCI push or pull.
 
 The operator sets STORAGE_HARBOR_SINKS outside Git. Each alias maps to
-`registry` (exact HTTPS origin), `project`, `plan` (pull, build-push or account)
+`registry` (exact HTTPS origin), `project`, `plan` (pull, build-push, build-tools or account)
 and `directory` (dedicated absolute, non-symlink, owner-only directory outside
 any checkout). Account destinations use an empty project. Credential delivery
 atomically writes a mode 0600 Docker config.json or account.json. A Docker
@@ -253,3 +267,9 @@ Supply raw path values. Use repeated --query for distinct query keys,
 Named writes require --confirm. Create and rotate robots with the private
 delivery commands above. Treat authenticated responses as private. Registry
 manifest and layer transfers use the OCI client and its own login.
+
+The opt-in Harbor `build-tools` plan extends `build-push` with SBOM creation
+and reading, tag creation, listing and deletion, and project log listing.
+Use a separate matching sink. This grants tag removal and log visibility
+across the selected project. It grants no artifact deletion or global audit
+access. Existing robots retain their current grants.

@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Offline only. Provide the pre-copy inventory. dryRun=false verifies supplied evidence and never executes a copy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "records",
+    "source",
+    "target",
+    "reserveBytes",
+    "rateBytesPerSecond",
+    "dryRun"
+  ],
+  "properties": {
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "parents",
+          "owner",
+          "costCenter",
+          "monitor",
+          "recoveryAuthority",
+          "capacityBytes",
+          "availableBytes",
+          "reserveBytes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          },
+          "kind": {
+            "enum": [
+              "disk",
+              "raid",
+              "partition",
+              "lvm",
+              "root",
+              "runtime",
+              "ceph",
+              "filesystem",
+              "cube-loop",
+              "cache",
+              "database",
+              "retained"
+            ]
+          },
+          "parents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,62}$"
+            },
+            "uniqueItems": true
+          },
+          "owner": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          },
+          "costCenter": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          },
+          "monitor": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          },
+          "recoveryAuthority": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          },
+          "capacityBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "availableBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "reserveBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "medium": {
+            "enum": [
+              "ssd",
+              "hdd"
+            ]
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "disk"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "medium"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "medium"
+            ]
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$"
+    },
+    "reserveBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rateBytesPerSecond": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "dryRun": {
+      "type": "boolean"
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "target",
+        "copiedBytes",
+        "sourceSha256",
+        "targetSha256",
+        "availableBytes",
+        "elapsedSeconds"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$"
+        },
+        "copiedBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "maxLength": 64
+        },
+        "targetSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "maxLength": 64
+        },
+        "availableBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elapsedSeconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "dryRun": {
+        "const": true
+      }
+    }
+  },
+  "then": {
+    "not": {
+      "required": [
+        "result"
+      ]
+    }
+  },
+  "else": {
+    "required": [
+      "result"
+    ]
+  }
+}

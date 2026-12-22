@@ -91,6 +91,51 @@
             "type": "integer"
           }
         }
+      },
+      "TaskReceipt": {
+        "type": "object",
+        "required": [
+          "id",
+          "operationId",
+          "state",
+          "statusURL"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "preview",
+              "verified",
+              "submitted",
+              "completed",
+              "failed",
+              "unknown"
+            ]
+          },
+          "nativeStatus": {
+            "type": "integer"
+          },
+          "statusURL": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "object",
+            "description": "Frozen admission price rules in Credits, not proof of settlement."
+          },
+          "migration": {
+            "type": "object",
+            "description": "Computed headroom or comparison of supplied receipts."
+          }
+        }
       }
     }
   },
@@ -2537,7 +2582,8 @@
                     "type": "string",
                     "enum": [
                       "pull",
-                      "build-push"
+                      "build-push",
+                      "build-tools"
                     ]
                   },
                   "days": {
@@ -2642,7 +2688,8 @@
                     "type": "string",
                     "enum": [
                       "pull",
-                      "build-push"
+                      "build-push",
+                      "build-tools"
                     ]
                   },
                   "sink": {
@@ -2919,6 +2966,189 @@
           },
           "default": {
             "description": "Rejected operation or unavailable provider"
+          }
+        }
+      }
+    },
+    "/v1/tasks": {
+      "post": {
+        "operationId": "submitStorageTask",
+        "summary": "Run an existing resource operation asynchronously",
+        "description": "Use the operationId below and its existing request fields as string parameters. Use one private state directory per operator and provider context. Retries require the same key and input. No raw results or credentials are stored. Submitted work requires provider readback. Inspect unknown outcomes before any new submission. For storage_migration_review pass the migration JSON object as parameters. This checks supplied records only and never migrates data. The task quote is an estimate, not a ledger receipt.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{8,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operationId",
+                  "parameters"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "enum": [
+                      "storage_artifact_accessories",
+                      "storage_artifact_generate_sbom",
+                      "storage_artifact_inspect",
+                      "storage_artifact_sbom",
+                      "storage_artifact_scan",
+                      "storage_artifact_vulnerabilities",
+                      "storage_bucket_create",
+                      "storage_bucket_list",
+                      "storage_capacity_inspect",
+                      "storage_filesystem_clone",
+                      "storage_filesystem_create_share",
+                      "storage_filesystem_list",
+                      "storage_filesystem_shares",
+                      "storage_filesystem_snapshot",
+                      "storage_pool_list",
+                      "storage_registry_create",
+                      "storage_registry_health",
+                      "storage_registry_summary",
+                      "storage_snapshot_clone",
+                      "storage_snapshot_create",
+                      "storage_task_list",
+                      "storage_transfer_backup",
+                      "storage_transfer_copy",
+                      "storage_transfer_plan",
+                      "storage_transfer_restore",
+                      "storage_transfer_verify",
+                      "storage_volume_create",
+                      "storage_volume_inspect",
+                      "storage_volume_list",
+                      "storage_migration_review"
+                    ]
+                  },
+                  "parameters": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "records",
+                          "source",
+                          "target",
+                          "reserveBytes",
+                          "rateBytesPerSecond",
+                          "dryRun"
+                        ],
+                        "description": "See storage-migration.schema.json alongside this document.",
+                        "properties": {
+                          "records": {
+                            "type": "array",
+                            "items": {
+                              "type": "object"
+                            }
+                          },
+                          "dryRun": {
+                            "type": "boolean"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "reserveBytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "rateBytesPerSecond": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "result": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted locally",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Existing receipt for identical input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskReceipt"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Different request for the same key"
+          },
+          "429": {
+            "description": "Four active local tasks or workflows"
+          },
+          "default": {
+            "description": "Invalid request or missing local authorization"
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}": {
+      "get": {
+        "operationId": "getStorageTask",
+        "summary": "Inspect a local task receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskReceipt"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown task"
           }
         }
       }

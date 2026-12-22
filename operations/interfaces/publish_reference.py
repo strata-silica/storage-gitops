@@ -18,8 +18,14 @@ def renderer(destination, source=None):
 
 
 def publish(site, bundle=None):
+    if __package__:
+        from .agent_policy import index
+    else:
+        from agent_policy import index
     site=Path(site)
     shutil.copytree(ROOT/'api',site/'api',dirs_exist_ok=True)
+    shutil.copyfile(ROOT/'schemas/storage-migration.schema.json',site/'api/console/storage-migration.schema.json')
+    (site/'api/agent.json').write_text(json.dumps(index(),separators=(',',':'))+'\n')
     renderer(site/'assets/scalar.js',bundle)
     shutil.copyfile(ROOT/'api/SCALAR-LICENSE.txt',site/'assets/SCALAR-LICENSE.txt')
 

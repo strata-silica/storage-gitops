@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strata Silica · 存储控制 API</title>
+<style>
+body{max-width:880px;margin:0 auto;padding:6vh 6vw;background:#f4f5f0;color:#192f33;font:16px/1.7 system-ui}header,section{border-bottom:1px solid #bdcbc5;padding:22px 0}header{display:flex;align-items:center;justify-content:space-between;font:600 14px monospace;letter-spacing:.06em}h1{font-size:clamp(30px,6vw,54px);line-height:1.2;letter-spacing:-.04em;margin:30px 0 16px}a{color:#075a57}section{display:grid;grid-template-columns:4em 1fr;gap:16px}strong{font-size:30px;font-weight:500}p{max-width:690px;margin:4px 0 12px}code{font-size:14px;overflow-wrap:anywhere}h2{font-size:19px;margin:0}footer{padding:30px 0;font-size:14px}main>a{display:inline-block;margin:16px 0 22px;padding:10px 18px;color:white;background:#0a5554;border-radius:5px;text-decoration:none}
+</style>
+<header>STRATA SILICA <span>STORAGE / V1</span></header>
+<main><h1>存储控制 API</h1>
+<p>接口目录包含 61 项操作。控制请求使用 biziops 身份，服务端校验当前组织和权限。请勿在网址中填写令牌。</p>
+<a href="/openapi.json">查看 OpenAPI 契约 ↗</a>
+<section><strong>02</strong><div><h2>组织管理员查询</h2><p>需要有效的 Bearer 会话和服务所属组织的管理权限。</p><code>GET /v1/capabilities<br>GET /v1/registry/health</code></div></section>
+<section><strong>02</strong><div><h2>Re8ch 组织镜像查询</h2><p>组织成员可在 <a href="https://catalog.re8ch.com/#services">Catalog</a> 免费查询仓库和制品摘要。读写镜像需要独立授权。</p><code>GET /v1/registry/summary<br>GET /v1/artifact/inspect</code></div></section>
+<section><strong>23</strong><div><h2>等待资源绑定</h2><p>卷、快照、文件系统、存储桶、其他镜像操作和文件传输。当前仅提供接口定义，尚不能操作资源。</p></div></section>
+<section><strong>34</strong><div><h2>提供方管理</h2><p>账户、凭据、成员、底层命令和运维操作保留在提供方。租户会话无权执行。</p></div></section>
+</main><footer><a href="/healthz">服务进程状态</a> · 此检查不验证身份服务或存储后端。</footer></html>

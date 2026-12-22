@@ -38,7 +38,7 @@ customer-status.yml          read-only check after install and every 6 hours
 
 1. **Version**: update the CLI version and [`customers/version.json`](../customers/version.json) together. See [version delivery](version-delivery.md). Tags are immutable.
 2. **Stale dispatch guard**: every writer accepts `expected_revision` and refuses to run when it differs from `GITHUB_SHA`.
-3. **Admission before write**: a failed image pull gate stops delivery before the writer lock. See [runtime images](runtime-images.md).
+3. **Admission before write**: a failed image pull gate stops delivery before the writer lock. See [runtime images](runtime-images.md). The gate needs customer-approved probe bindings (`STORAGE_PROBE_TARGETS` and `STORAGE_PROBE_AUTH`) in the executor Environments. Until they exist, admission fails with `target_binding_missing` and nothing is written. Initialize them once with [`bind_customer_probes.py`](runtime-images.md#initialize-re8ch-probe-bindings).
 4. **Serialized**: concurrency groups `storage-invited-install` and `ceph-runtime-operations` never cancel a running job.
 
 ## Manual entry points
@@ -53,8 +53,11 @@ Dispatch on `main` only. These commands only trigger workflows; writes still run
 | Observe a Ceph release (read-only) | `gh workflow run ceph-static-release.yml --ref main -f release=rook-ceph -f action=observe -f execute=false` |
 | Ceph SSA admission check (no write) | `gh workflow run ceph-static-release.yml --ref main -f release=rook-ceph -f action=reconcile -f execute=false` |
 | Harbor status only | `gh workflow run storage-static-release.yml --ref main -f contract=contracts/releases/main-domain/main-data-storage-harbor.yaml -f status_only=true` |
+| Supervised RE8CH Harbor check | `gh workflow run harbor-operator-check.yml --ref main -f mode=readiness` |
 
 `storage-static-release.yml` modes: `publish` compiles, signs and publishes a new bundle; `reconcile` replays the accepted digest, optionally pinned by `expected_accepted_digest`; `reset` clears a block with a certified `reuse_digest` and `reuse_source_commit`.
+
+`harbor-operator-check.yml` defaults to `readiness`. Other modes (for example `membership-readiness`, `probe`, `generate-sbom`, `lifecycle`, `cleanup-fixture`) act on disposable fixtures or exact digests through the operator binding. They never change Kubernetes desired state.
 
 `ceph-static-release.yml` also supports `force-reconcile`, `suspend`, `resume`, `reset` and `rollback`. `rollback` requires both `approved_digest` and `approval_ref`. Customer data is never rewound.
 
@@ -73,7 +76,11 @@ Dispatch on `main` only. These commands only trigger workflows; writes still run
 | Runtime status (customer-status) | workload readiness at observation time | application function |
 | Functional checks (smoke / HOT CHECK) | result of one real test | later availability |
 
-The customer table in the README is generated from [`customers/deployments.json`](../customers/deployments.json). Each column is a separate layer.
+The customer table in the README is generated from [`customers/customers.json`](../customers/customers.json) by `operations/customers/readme_table.py` and only lists `relationship: customer`. Each column is a separate layer.
+
+## Runtime administration outside GitOps
+
+`storagectl harbor` changes Harbor accounts, members and robots by calling Harbor directly. It does not dispatch workflows, write Git or touch Kubernetes desired state, so it is not part of this flow. See [Harbor runtime administration](infrastructure-interfaces.md#harbor-runtime-administration).
 
 ## Standalone customers
 
@@ -81,4 +88,4 @@ Customers outside the RE8CH integration use `operations/releases/storage.py` (`i
 
 ## Related
 
-[Version delivery](version-delivery.md) · [Runtime images](runtime-images.md) · [Standalone storage](standalone-storage.md) · [Component qualification](component-qualification.md) · [Wiki](https://github.com/strata-silica/storage-gitops/wiki) · [Discussions](https://github.com/strata-silica/storage-gitops/discussions)
+[Version delivery](version-delivery.md) · [Runtime images](runtime-images.md) · [Standalone storage](standalone-storage.md) · [Component qualification](component-qualification.md) · [Wiki](https://github.com/strata-silica/storage-gitops/wiki) · [Discussions](https://github.com/orgs/strata-silica/discussions)

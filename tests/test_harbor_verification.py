@@ -71,3 +71,10 @@ class HarborVerification(unittest.TestCase):
         with patch.object(client,'request',return_value=b'[]'):
             with self.assertRaisesRegex(ValueError,'unexpectedly has system'):
                 client.verify(self.credential,'fixture-3')
+
+    def test_each_run_changes_the_manifest(self):
+        with patch.object(client,'request',side_effect=self.management), patch.object(client,'build_opener',return_value=Registry()):
+            first = client.verify(self.credential,'run-42-1')
+            second = client.verify(self.credential,'run-42-2')
+        self.assertNotEqual(first['manifestDigest'], second['manifestDigest'])
+        self.assertEqual(second['probeRevision'], 'run-42-2')

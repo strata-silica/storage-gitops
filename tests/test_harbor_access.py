@@ -38,14 +38,37 @@ class Access(unittest.TestCase):
         request.side_effect = [
             (200, {}, b'{"name":"demo","metadata":{"public":"false"}}'),
             (201, {}, b'{"id":7,"name":"robot","secret":"fixture-only"}'),
+            (
+                200,
+                {},
+                json.dumps(
+                    dict(
+                        id=7,
+                        name="robot",
+                        level="project",
+                        disable=False,
+                        permissions=[
+                            dict(
+                                kind="project",
+                                namespace="demo",
+                                access=h.scopes("pull"),
+                            )
+                        ],
+                    )
+                ).encode(),
+            ),
+            (200, {}, b"[]"),
         ]
         status, result = h.request("robot create", self.args)
         self.assertEqual(status, 200)
         self.assertNotIn("fixture-only", json.dumps(result))
         self.assertEqual((self.path / "config.json").stat().st_mode & 0o777, 0o600)
-        self.assertNotIn("push", request.call_args.args[3].decode())
+        self.assertNotIn("push", request.call_args_list[1].args[3].decode())
+        self.assertNotEqual(
+            request.call_args.args[4], request.call_args_list[0].args[4]
+        )
         self.assertEqual(h.request("robot create", self.args)[0], 409)
-        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_count, 4)
 
     @patch.object(h, "exchange")
     def test_reject_mismatched_target_before_mutation(self, request):
@@ -79,7 +102,10 @@ class Access(unittest.TestCase):
 
     @patch.object(h, "exchange")
     def test_member_grant(self, request):
-        request.return_value = (201, {}, b"")
+        request.side_effect = [
+            (201, {}, b""),
+            (200, {}, b'[{"entity_type":"u","entity_id":5,"role_id":2}]'),
+        ]
         self.assertEqual(
             h.request("member grant", dict(project="demo", user=5, role="developer"))[
                 0
@@ -87,9 +113,68 @@ class Access(unittest.TestCase):
             200,
         )
         self.assertEqual(
-            json.loads(request.call_args.args[3]),
+            json.loads(request.call_args_list[0].args[3]),
             dict(role_id=2, member_user=dict(user_id=5)),
         )
+
+    @patch.object(h, "exchange")
+    def test_oidc_does_not_create_a_local_password(self, request):
+        request.return_value = (200, {}, b'{"auth_mode":"oidc_auth"}')
+        with patch.dict(os.environ, STORAGE_HARBOR_URL=h.REGISTRY):
+            code, data = h.request(
+                "account create",
+                dict(name="bob", email="bob@example.org", sink="runtime"),
+            )
+        self.assertEqual(code, 409)
+        self.assertEqual(data["password"], h.HUB)
+        request.assert_called_once_with(
+            h.REGISTRY, "/api/v2.0/systeminfo", "GET", None, {}
+        )
+
+    @patch.object(h, "exchange")
+    def test_personal_never_uses_provider(self, request):
+        with patch.dict(
+            os.environ,
+            STORAGE_HARBOR_URL=h.REGISTRY,
+            STORAGE_HARBOR_CALLER="personal",
+            HARBOR_PERSONAL_USER="bob",
+            HARBOR_CLI_SECRET="",
+        ):
+            self.assertEqual(h.request("project list", {})[0], 503)
+            request.assert_not_called()
+            os.environ["HARBOR_CLI_SECRET"] = "test"
+            request.return_value = (
+                200,
+                {},
+                b'{"username":"bob","user_id":5,"sysadmin_flag":true}',
+            )
+            self.assertEqual(h.request("project create", {"project": "demo"})[0], 403)
+            self.assertEqual(request.call_count, 1)
+            request.side_effect = [
+                (200, {}, b'{"username":"bob","user_id":5,"sysadmin_flag":false}'),
+                (201, {}, b""),
+                (200, {}, b'{"name":"demo","metadata":{"public":"false"}}'),
+            ]
+            self.assertTrue(
+                h.request("project create", {"project": "demo"})[1]["private"]
+            )
+
+    @patch.object(h, "exchange")
+    def test_no_success_on_missing_membership(self, request):
+        request.side_effect = [(201, {}, b""), (200, {}, b"[]")]
+        self.assertEqual(
+            h.request("member grant", dict(project="demo", user=5, role="developer"))[
+                0
+            ],
+            502,
+        )
+        self.assertEqual(request.call_count, 2)
+
+    def test_metadata_grants_are_not_delete_permissions(self):
+        access = {(a["resource"], a["action"]) for a in h.scopes("build-push")}
+        self.assertIn(("artifact", "list"), access)
+        self.assertNotIn(("artifact", "delete"), access)
+        self.assertTrue(all(a["action"] in ("pull", "list") for a in h.scopes("pull")))
 
     def test_operation_coverage(self):
         spec = json.loads((ROOT / "api/console/openapi.json").read_bytes())
@@ -238,3 +323,21 @@ class ProviderProject(unittest.TestCase):
                 h.request("project ensure", dict(self.args, **change))[0], 400
             )
         client.assert_not_called()
+
+class ProjectRobotQuery(unittest.TestCase):
+    def test_harbor_project_keywords_are_case_sensitive(self):
+        api = Mock(side_effect=[dict(name="example", project_id=31), []])
+        with patch.object(h, "operator_client", return_value=("https://registry.example.org", api)):
+            h.execute("robot list", dict(project="example", page=1))
+        api.assert_called_with("GET", "robots?q=Level%3Dproject%2CProjectID%3D31&page=1&page_size=100")
+
+
+class RobotTools(unittest.TestCase):
+    def test_explicit_project_tools_only(self):
+        def permissions(plan):
+            return {(x["resource"], x["action"]) for x in h.scopes(plan)}
+        extra = {("sbom", "create"), ("sbom", "read"), ("tag", "create"),
+                 ("tag", "list"), ("tag", "delete"), ("log", "list")}
+        self.assertFalse(extra & permissions("build-push"))
+        self.assertEqual(permissions("build-tools"), permissions("build-push") | extra)
+        self.assertNotIn(("artifact", "delete"), permissions("build-tools"))
