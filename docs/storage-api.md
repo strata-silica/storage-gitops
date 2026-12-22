@@ -248,3 +248,17 @@ The endpoint accepts a signed RS256 invocation token with this installation's
 audience, exact binding and only `storage:capabilities:read` for at most five
 minutes. Missing configuration returns HTTP 503. Removing the binding file
 disables delegated reads without changing manager access.
+
+For existing isolated installations with cryptography already installed, use
+the same read-only volume as the Bifurcate collector. Download the reviewed
+wheel at packaging time with
+`python -m pip download --only-binary :all: --no-deps -r operations/public_control/requirements-catalog.txt`.
+Mount `pyjwt-2.15.1-py3-none-any.whl` as binary data alongside `server.py`.
+Startup checks its pinned SHA-256 before adding it to the Python path. No
+runtime package download is required.
+
+Request HTTPS audience `strata-storage.service.re8ch.com` through the
+installation's public service owner. Declare GET paths
+`/catalog/openapi.json` and `/v1/catalog/capabilities` to Service
+`re8ch-default/strata-storage`, port 8080, without redirects or rewrites.
+The existing apps domain is not the token audience.

@@ -1,5 +1,6 @@
 """Public storage contract. Never mount the operator console or provider secrets."""
 
+import hashlib
 import http.client
 import json
 import os
@@ -76,6 +77,16 @@ def catalog_contract():
             }
         },
     }
+
+
+def mount_catalog_dependency(root):
+    wheel = root / "pyjwt-2.15.1-py3-none-any.whl"
+    if not wheel.exists():
+        return
+    digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    if digest != "42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193":
+        raise RuntimeError("invalid PyJWT artifact")
+    sys.path.insert(0, str(wheel))
 
 
 def catalog_read(bearer, routes):
@@ -434,6 +445,8 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
     import images
 
+    # Existing installations mount wheel artifacts in the read-only contract volume.
+    mount_catalog_dependency(ROOT)
     provider = images.load_provider()
     doc, routes = contract(
         *[

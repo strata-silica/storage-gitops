@@ -13,6 +13,14 @@ from operations.public_control import server as s
 
 
 class CatalogRead(TestCase):
+    def test_rejects_untrusted_mounted_wheel(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            s.mount_catalog_dependency(root)
+            (root / "pyjwt-2.15.1-py3-none-any.whl").write_bytes(b"invalid")
+            with self.assertRaises(RuntimeError):
+                s.mount_catalog_dependency(root)
+
     @mock.patch.object(s, "ORG", "re8ch")
     def test_catalog_binding(self):
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
