@@ -5,7 +5,7 @@ metadata:
   namespace: storage-fabric
 spec:
   secretName: workload-inputs-reader-tls
-  dnsNames: [workload-inputs-reader.service.re8ch.com]
+  dnsNames: [workload-inputs-reader.re8ch.com]
   issuerRef: {kind: ClusterIssuer, name: re8ch-service-dns01}
   privateKey: {rotationPolicy: Always}
 ---
