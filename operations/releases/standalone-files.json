@@ -13,6 +13,7 @@
   "requirements-standalone.txt",
   "docs/standalone-storage.md",
   "operations/interfaces/storagectl.py",
+  "operations/interfaces/workload_inputs.py",
   "operations/interfaces/harbor_api.py",
   "api/interfaces.json",
   "api/harbor/swagger.yaml",

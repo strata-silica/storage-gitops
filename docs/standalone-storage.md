@@ -197,3 +197,28 @@ functional acceptance; CSI readiness alone does not establish them.
 
 Runtime experiments and results belong in the product Issue/Project, not this
 runbook. The initial independence experiment is tracked by storage-gitops #76.
+
+## Optional RE8CH workload attachment reader
+
+Run the installed command as a dedicated unprivileged service behind private
+network policy. For direct HTTPS, invoke `storagectl workload-inputs serve
+--host 0.0.0.0 --port 9271 --root /attachments --tls-cert /tls/tls.crt
+--tls-key /tls/tls.key`. With a colocated TLS proxy, omit host and certificate
+options to listen on loopback. Keep request headers and bodies out of logs.
+Allow outbound HTTPS to `auth.re8ch.com` for workload decisions.
+
+Mount an existing object attachment read-only at
+`/attachments/<tenant>/<32 lowercase hex digits from the provider binding>`.
+Use a dedicated directory with one regular file per immutable version. Keep the
+mount tree controlled by the installer and keep CSI credentials with the driver.
+The reader never creates or deletes objects. Revoke grants before detaching.
+
+POST the exact JSON scope for `/auth/v1/workload-input-decision` to
+`/v1/workload-inputs/read` with the projected service account bearer and
+Content-Type application/json. The reader accepts only file and config grants.
+Supply a relative target, the source binding, an immutable version, a lowercase
+SHA-256 hex digest and a byte count between 1 and 1048576. Build grants also
+bind the Git URL and Dockerfile. Both phases bind the tenant, workload, revision
+and template digest. The reader checks authority before and after reading and
+returns only the verified bytes as application/octet-stream. Recheck the digest
+at the consumer. Supply secrets separately through the runtime secret binding.

@@ -1,0 +1,199 @@
+from datetime import datetime, timedelta, timezone
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "operations/interfaces"))
+import workload_inputs as inputs
+
+CONTENT = b"binary\x00config\xff"
+AUTH = "Bearer " + "t" * 32
+BINDING = "binding://acme/provider/" + "b" * 32
+RUNTIME = dict(
+    tenant="acme",
+    workload="demo/api",
+    phase="runtime",
+    operation="read",
+    revision="sha256:" + "c" * 64,
+    audience="workload-executor",
+    templateSha256="a" * 64,
+    resourceRef=BINDING,
+    version="r1",
+    target="config/app",
+    kind="file",
+    sizeBytes=len(CONTENT),
+    sha256=hashlib.sha256(CONTENT).hexdigest(),
+)
+BUILD = dict(
+    RUNTIME,
+    phase="build",
+    audience="harbor-supply-chain-worker",
+    kind="config",
+    source="https://github.com/acme/demo.git",
+    revision="a" * 40,
+    dockerfile="Dockerfile",
+    target="assets/app.json",
+)
+
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.root = Path(base.name)
+        self.file = self.root / "acme" / ("b" * 32) / "r1"
+        self.file.parent.mkdir(parents=True)
+        self.file.write_bytes(CONTENT)
+
+    def test_scope(self):
+        for change in [
+            dict(tenant="else"),
+            dict(version=".."),
+            dict(version="./r1"),
+            dict(operation="write"),
+            dict(target="../x"),
+            dict(kind="secret"),
+            dict(audience="harbor-supply-chain-worker"),
+            dict(sizeBytes=True),
+            dict(sizeBytes=inputs.MAX_FILE + 1),
+            dict(key="credentials"),
+            dict(resourceRef="binding://acme/provider/../../r1"),
+            dict(templateSha256="no"),
+        ]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                inputs.read_version(self.root, dict(RUNTIME, **change), AUTH)
+        with self.assertRaises(ValueError):
+            inputs.unique([("k", 1), ("k", 2)])
+        with self.assertRaises(ValueError):
+            inputs.Server(self.root, 0, host="0.0.0.0")
+
+    @patch("workload_inputs.authorize")
+    def test_substitution(self, authorize):
+        for change in [
+            dict(sizeBytes=1),
+            dict(sha256="0" * 64),
+            dict(version="r2"),
+            dict(resourceRef="binding://acme/provider/" + "c" * 32),
+        ]:
+            with (
+                self.subTest(change=change),
+                self.assertRaises((inputs.Denied, OSError)),
+            ):
+                inputs.read_version(self.root, dict(RUNTIME, **change), AUTH)
+        self.file.unlink()
+        self.file.symlink_to(self.root / "other")
+        with self.assertRaises(OSError):
+            inputs.read_version(self.root, RUNTIME, AUTH)
+        self.file.unlink()
+        os.mkfifo(self.file)
+        with self.assertRaises(inputs.Denied):
+            inputs.read_version(self.root, RUNTIME, AUTH)
+        self.file.unlink()
+        self.file.parent.rmdir()
+        self.file.parent.symlink_to(self.root)
+        with self.assertRaises(OSError):
+            inputs.read_version(self.root, RUNTIME, AUTH)
+
+    def test_decision(self):
+        with patch("workload_inputs.http.client.HTTPSConnection") as connect:
+            response = connect.return_value.getresponse.return_value
+            response.status = 200
+            now = datetime.now(timezone.utc)
+            good = dict(
+                allowed=True,
+                bindingRef=BINDING,
+                expiresAt=(now + timedelta(seconds=20)).isoformat(),
+            )
+            response.read.return_value = json.dumps(good).encode()
+            inputs.authorize(AUTH, BUILD)
+            connect.assert_called_with("auth.re8ch.com", timeout=5)
+            method, path, raw, headers = connect.return_value.request.call_args.args
+            self.assertEqual(
+                (method, path, json.loads(raw), headers["Authorization"]),
+                ("POST", inputs.DECISION, BUILD, AUTH),
+            )
+            for drift in [
+                dict(allowed=1),
+                dict(bindingRef="other"),
+                dict(expiresAt=now.isoformat()),
+            ]:
+                response.read.return_value = json.dumps(dict(good, **drift)).encode()
+                with self.assertRaises(inputs.Denied):
+                    inputs.authorize(AUTH, BUILD)
+            response.status = 302
+            with self.assertRaises(OSError):
+                inputs.authorize(AUTH, BUILD)
+
+    def test_tls_consumer(self):
+        key = self.root / "key"
+        cert = self.root / "cert"
+        subprocess.run(
+            [
+                "openssl",
+                "req",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-days",
+                "1",
+                "-subj",
+                "/CN=localhost",
+                "-addext",
+                "subjectAltName=IP:127.0.0.1",
+                "-keyout",
+                str(key),
+                "-out",
+                str(cert),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(cert, key)
+        client = ssl.create_default_context(cafile=str(cert))
+        with (
+            inputs.Server(self.root, 0, tls) as server,
+            patch("workload_inputs.authorize") as auth,
+        ):
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+
+            def read(scope, bearer=AUTH):
+                conn = http.client.HTTPSConnection(
+                    *server.server_address, context=client, timeout=3
+                )
+                try:
+                    conn.request(
+                        "POST",
+                        inputs.PATH,
+                        json.dumps(scope),
+                        {"Content-Type": "application/json", "Authorization": bearer},
+                    )
+                    result = conn.getresponse()
+                    return result.status, result.read()
+                finally:
+                    conn.close()
+
+            try:
+                self.assertEqual(read(RUNTIME, ""), (401, b""))
+                for scope in (BUILD, RUNTIME):
+                    self.assertEqual(read(scope), (200, CONTENT))
+                    auth.assert_called_with(AUTH, scope)
+                self.assertEqual(auth.call_count, 4)
+                auth.side_effect = [None, inputs.Denied()]
+                self.assertEqual(read(BUILD), (403, b""))
+            finally:
+                server.shutdown()
+                thread.join()
+        self.assertEqual(self.file.read_bytes(), CONTENT)
+        self.assertEqual(list(self.file.parent.iterdir()), [self.file])

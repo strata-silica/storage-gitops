@@ -196,6 +196,9 @@ def main(argv=None):
     if arguments[:1] == ["harbor"] and arguments[1:2] and arguments[1] in ("account", "robot", "member", "project", "access"):
         import harbor_access
         return harbor_access.main(arguments[1:])
+    if arguments[:1] == ["workload-inputs"]:
+        import workload_inputs
+        return workload_inputs.main(arguments[1:])
     if arguments[:1] == ["images"]:
         import image_gate
         return image_gate.main(arguments[1:])
@@ -229,6 +232,7 @@ def main(argv=None):
     parser.add_argument('--version', action='version', version='storagectl 1.5.0')
     commands = parser.add_subparsers(dest='service', required=True)
     commands.add_parser("plan", help="Infer storage operations from service requirements offline")
+    commands.add_parser("workload-inputs", help="Serve authorized immutable attachment versions")
     commands.add_parser("images",help="Resolve reviewed images and verify local CRI pulls")
     commands.add_parser("history",help="Inspect local HOT CHECK evidence")
     commands.add_parser("app",help="Authorize live Redis and ComfyUI operations")

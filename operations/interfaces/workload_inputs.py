@@ -1,0 +1,253 @@
+"""Read immutable versions from CSI attachments for a single trusted TLS proxy."""
+
+import argparse
+from contextlib import ExitStack
+from datetime import datetime, timezone
+import hashlib
+import http.client
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+import re
+import ssl
+import stat
+import threading
+
+MAX_FILE = 1 << 20
+MAX_REQUEST = 8 << 10
+PATH = "/v1/workload-inputs/read"
+DECISION = "/auth/v1/workload-input-decision"
+FIELDS = {
+    "tenant",
+    "workload",
+    "revision",
+    "phase",
+    "resourceRef",
+    "version",
+    "operation",
+    "audience",
+    "kind",
+    "target",
+    "templateSha256",
+    "sha256",
+    "sizeBytes",
+}
+AUDIENCE = {"build": "harbor-supply-chain-worker", "runtime": "workload-executor"}
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate key")
+    return obj
+
+
+def location(scope):
+    if not isinstance(scope, dict) or type(scope.get("sizeBytes")) is not int:
+        raise ValueError("scope")
+    fields = FIELDS | (
+        {"source", "dockerfile"} if scope.get("phase") == "build" else set()
+    )
+    if set(scope) != fields or any(
+        not isinstance(scope[k], str) or not scope[k] for k in fields - {"sizeBytes"}
+    ):
+        raise ValueError("fields")
+    ref = re.fullmatch(
+        r"binding://([a-z0-9][a-z0-9-]{0,62})/provider/([a-f0-9]{32})",
+        scope["resourceRef"],
+    )
+    version = scope["version"]
+    if (
+        not ref
+        or ref[1] != scope["tenant"]
+        or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", version)
+        or version in (".", "..")
+        or not re.fullmatch(r"[A-Za-z0-9._/-]{1,512}", scope["target"])
+        or any(part in ("", ".", "..") for part in scope["target"].split("/"))
+        or scope["kind"] not in ("config", "file")
+        or scope["operation"] != "read"
+        or AUDIENCE.get(scope["phase"]) != scope["audience"]
+        or not 0 < scope["sizeBytes"] <= MAX_FILE
+        or not all(
+            re.fullmatch("[a-f0-9]{64}", scope[k]) for k in ("sha256", "templateSha256")
+        )
+    ):
+        raise ValueError("scope")
+    return ref[1], ref[2], version
+
+
+class Denied(Exception):
+    pass
+
+
+def authorize(bearer, scope):
+    connection = http.client.HTTPSConnection("auth.re8ch.com", timeout=5)
+    try:
+        connection.request(
+            "POST",
+            DECISION,
+            json.dumps(scope, separators=(",", ":")).encode(),
+            {"Content-Type": "application/json", "Authorization": bearer},
+        )
+        response = connection.getresponse()
+        if response.status in (401, 403):
+            raise Denied()
+        if response.status != 200:
+            raise OSError("decision unavailable")
+        data = response.read(4097)
+        if len(data) > 4096:
+            raise Denied()
+        decision = json.loads(data, object_pairs_hook=unique)
+        if (
+            not isinstance(decision, dict)
+            or decision.get("allowed") is not True
+            or decision.get("bindingRef") != scope["resourceRef"]
+            or not isinstance(decision.get("expiresAt"), str)
+        ):
+            raise Denied()
+        expiry = datetime.fromisoformat(decision["expiresAt"].replace("Z", "+00:00"))
+        if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+            raise Denied()
+    finally:
+        connection.close()
+
+
+def read_version(root, scope, bearer):
+    tenant, binding, version = location(scope)
+    authorize(bearer, scope)
+    # Each lookup is relative to a pinned directory, including the attachment.
+    # There is no caller-supplied path or provider credential in this process.
+    with ExitStack() as stack:
+        parent = None
+        for component in (root, tenant, binding):
+            parent = os.open(
+                component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent
+            )
+            stack.callback(os.close, parent)
+        fd = os.open(
+            version, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent
+        )
+        with os.fdopen(fd, "rb") as file:
+            info = os.fstat(fd)
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or info.st_size != scope["sizeBytes"]
+            ):
+                raise Denied()
+            content = file.read(scope["sizeBytes"] + 1)
+    if (
+        len(content) != scope["sizeBytes"]
+        or hashlib.sha256(content).hexdigest() != scope["sha256"]
+    ):
+        raise Denied()
+    # A remote attachment read may outlive a grant. Never cache authorization.
+    authorize(bearer, scope)
+    return content
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def log_message(self, *_):
+        pass
+
+    def reply(self, status, data=b""):
+        self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        if self.path != PATH:
+            return self.reply(404)
+        auth = self.headers.get_all("Authorization", [])
+        if len(auth) != 1 or not re.fullmatch(
+            r"Bearer [A-Za-z0-9._-]{16,8192}", auth[0]
+        ):
+            return self.reply(401)
+        sizes = self.headers.get_all("Content-Length", [])
+        if (
+            "Transfer-Encoding" in self.headers
+            or len(sizes) != 1
+            or not re.fullmatch("[0-9]{1,5}", sizes[0])
+            or not 0 < int(sizes[0]) <= MAX_REQUEST
+            or self.headers.get_content_type() != "application/json"
+        ):
+            return self.reply(400)
+        try:
+            raw = self.rfile.read(int(sizes[0]))
+            if len(raw) != int(sizes[0]):
+                return self.reply(400)
+            scope = json.loads(raw, object_pairs_hook=unique)
+            data = read_version(self.server.root, scope, auth[0])
+        except (ValueError, RecursionError):
+            return self.reply(400)
+        except (Denied, FileNotFoundError, NotADirectoryError):
+            return self.reply(403)
+        except (OSError, http.client.HTTPException):
+            return self.reply(503)
+        self.reply(200, data)
+
+
+class Server(ThreadingHTTPServer):
+    def __init__(self, root, port, tls=None, host="127.0.0.1"):
+        if host != "127.0.0.1" and not tls:
+            raise ValueError("TLS required")
+        self.tls = tls
+        self.root = root
+        self.slots = threading.BoundedSemaphore(16)
+        super().__init__((host, port), Handler)
+
+    def finish_request(self, request, address):
+        if self.tls is None:
+            return super().finish_request(request, address)
+        request.settimeout(10)
+        try:
+            with self.tls.wrap_socket(request, server_side=True) as stream:
+                super().finish_request(stream, address)
+        except OSError:
+            return
+
+    def process_request(self, request, address):
+        if not self.slots.acquire(False):
+            return self.shutdown_request(request)
+        try:
+            super().process_request(request, address)
+        except Exception:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, *args):
+        try:
+            super().process_request_thread(*args)
+        finally:
+            self.slots.release()
+
+
+def main(args):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["serve"])
+    parser.add_argument("--root", required=True)
+    parser.add_argument("--port", type=int, default=9271)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--tls-cert")
+    parser.add_argument("--tls-key")
+    options = parser.parse_args(args)
+    if (
+        not os.path.isabs(options.root)
+        or not os.path.isdir(options.root)
+        or os.path.islink(options.root)
+    ):
+        parser.error("require an absolute, mounted attachment directory")
+    tls = None
+    if options.tls_cert and options.tls_key:
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
+        tls.load_cert_chain(options.tls_cert, options.tls_key)
+    elif options.tls_cert or options.tls_key or options.host != "127.0.0.1":
+        parser.error("non-loopback services require --tls-cert and --tls-key")
+    with Server(options.root, options.port, tls, options.host) as server:
+        server.serve_forever()
