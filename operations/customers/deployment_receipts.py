@@ -66,7 +66,7 @@ def badge(customer, service, receipt):
         message, color = 'awaiting supplier deployment receipt', 'lightgrey'
     else:
         message = 'deployed '+receipt['date']+' · health '+receipt['health']['status']
-        color = 'blue' if receipt['health']['status'] == 'healthy' else 'yellow'
+        color = {'healthy': 'blue', 'unhealthy': 'red'}.get(receipt['health']['status'], 'yellow')
     return {'schemaVersion': 1, 'label': customer+' '+service,
             'message': message, 'color': color, 'cacheSeconds': 1800}
 

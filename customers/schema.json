@@ -121,6 +121,12 @@
                   "oidc",
                   "ssh"
                 ]
+              },
+              "scope": {
+                "enum": [
+                  "full",
+                  "health"
+                ]
               }
             }
           }
