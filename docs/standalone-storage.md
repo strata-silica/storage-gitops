@@ -209,7 +209,8 @@ Allow outbound HTTPS to `auth.re8ch.com` for workload decisions.
 
 Mount an existing object attachment read-only at
 `/attachments/<tenant>/<32 lowercase hex digits from the provider binding>`.
-Use a dedicated directory with one regular file per immutable version. Keep the
+Use a dedicated listable directory with one regular file per immutable version.
+Each directory lookup checks up to 1024 entries and requires an exact case match. Keep the
 mount tree controlled by the installer and keep CSI credentials with the driver.
 The reader never creates or deletes objects. Revoke grants before detaching.
 

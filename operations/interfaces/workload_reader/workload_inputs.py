@@ -112,21 +112,30 @@ def authorize(bearer, scope):
         connection.close()
 
 
+def open_attached(parent, requested, flags):
+    # The mounted namespace is the allowlist. Exact equality also rules out
+    # case-folded aliases on backends with case-insensitive object lookup.
+    with os.scandir(parent) as entries:
+        for index, entry in enumerate(entries):
+            if index >= 1024:
+                break
+            if entry.name == requested:
+                return os.open(entry.name, flags | os.O_NOFOLLOW, dir_fd=parent)
+    raise Denied()
+
+
 def read_version(root, scope, bearer):
     tenant, binding, version = location(scope)
     authorize(bearer, scope)
     # Each lookup is relative to a pinned directory, including the attachment.
     # There is no caller-supplied path or provider credential in this process.
     with ExitStack() as stack:
-        parent = None
-        for component in (root, tenant, binding):
-            parent = os.open(
-                component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent
-            )
+        parent = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        stack.callback(os.close, parent)
+        for label in (tenant, binding):
+            parent = open_attached(parent, label, os.O_RDONLY | os.O_DIRECTORY)
             stack.callback(os.close, parent)
-        fd = os.open(
-            version, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent
-        )
+        fd = open_attached(parent, version, os.O_RDONLY | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as file:
             info = os.fstat(fd)
             if (

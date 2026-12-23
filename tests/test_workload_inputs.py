@@ -82,6 +82,7 @@ class Tests(unittest.TestCase):
             dict(sizeBytes=1),
             dict(sha256="0" * 64),
             dict(version="r2"),
+            dict(version="R1"),
             dict(resourceRef="binding://acme/provider/" + "c" * 32),
         ]:
             with (
