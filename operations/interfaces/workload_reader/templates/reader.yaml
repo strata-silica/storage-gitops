@@ -1,0 +1,121 @@
+{{- if .Values.enabled }}
+{{- $label := "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" }}
+{{- if not (and (regexMatch $label .Values.tlsSecret) .Values.bindings .Values.consumers) }}
+{{- fail "require tlsSecret, bindings and consumers" }}
+{{- end }}
+{{- $seen := dict }}
+{{- range .Values.bindings }}
+{{- if not (and (regexMatch $label .tenant) (regexMatch $label .claimName) (regexMatch "^[a-f0-9]{32}$" .bindingID)) }}
+{{- fail "require tenant and claimName labels and a 32-hex bindingID" }}
+{{- end }}
+{{- if or (hasKey $seen (printf "claim/%s" .claimName)) (hasKey $seen (printf "id/%s" .bindingID)) }}
+{{- fail "duplicate claim or binding" }}
+{{- end }}
+{{- $_ := set $seen (printf "claim/%s" .claimName) true }}
+{{- $_ := set $seen (printf "id/%s" .bindingID) true }}
+{{- end }}
+{{- range .Values.consumers }}
+{{- if not (and (regexMatch $label .namespace) (regexMatch $label .name)) }}
+{{- fail "require consumer namespace and name labels" }}
+{{- end }}
+{{- end }}
+{{- $source := required "missing workload reader" (.Files.Get "workload_inputs.py") }}
+{{- $name := printf "%s-reader" .Release.Name }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-{{ $source | sha256sum | trunc 16 }}
+  namespace: {{ .Release.Namespace }}
+immutable: true
+data:
+  workload_inputs.py: |
+{{ $source | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/instance: {{ $name }}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/instance: {{ $name }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: reader
+          image: docker.io/library/python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
+          command: ["python", "-I", "-B", "/reader/workload_inputs.py"]
+          args: ["serve", "--root", "/attachments", "--host", "0.0.0.0", "--tls-cert", "/tls/tls.crt", "--tls-key", "/tls/tls.key"]
+          ports: [{name: https, containerPort: 9271}]
+          readinessProbe: {tcpSocket: {port: https}, periodSeconds: 5}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          volumeMounts:
+            - {name: code, mountPath: /reader, readOnly: true}
+            - {name: tls, mountPath: /tls, readOnly: true}
+{{- range .Values.bindings }}
+            - name: input-{{ .bindingID }}
+              mountPath: /attachments/{{ .tenant }}/{{ .bindingID }}
+              readOnly: true
+{{- end }}
+      volumes:
+        - name: code
+          configMap: {name: {{ $name }}-{{ $source | sha256sum | trunc 16 }}}
+        - name: tls
+          secret:
+            secretName: {{ .Values.tlsSecret | quote }}
+            items:
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+{{- range .Values.bindings }}
+        - name: input-{{ .bindingID }}
+          persistentVolumeClaim:
+            claimName: {{ .claimName | quote }}
+            readOnly: true
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/instance: {{ $name }}}
+  ports: [{name: https, port: 443, targetPort: https}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/instance: {{ $name }}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+{{- range .Values.consumers }}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .namespace | quote }}}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: {{ .name | quote }}}
+{{- end }}
+      ports: [{protocol: TCP, port: 9271}]
+{{- end }}
