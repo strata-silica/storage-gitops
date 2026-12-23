@@ -234,3 +234,7 @@ a ClusterIP named `<release>-reader` with port 443, ingress NetworkPolicy,
 immutable program ConfigMap and non-root Deployment. It does not create or
 modify PVCs or TLS material. Renew the certificate with a reviewed restart.
 Verify CNI enforcement, consumer trust and real authorization before promotion.
+
+The optional chart pins the Python image separately from the storage
+appliance recovery inventory. Before enabling this integration verify the
+pinned public manifest and pull from the intended node class.

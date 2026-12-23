@@ -9,7 +9,6 @@
   "docker.io/goharbor/redis-photon:v2.15.1": "sha256:5669d4828805d9ed0bbfc18c101c6ec82d26a13cb9242b48f6348a3e3b2e4cca",
   "docker.io/goharbor/registry-photon:v2.15.1": "sha256:ebf0325c2661729dbb317cbf839608eb8b15cfa158911a94976f2c21563c466e",
   "docker.io/library/busybox:1.36": "sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662",
-  "docker.io/library/python:3.13-slim": "sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f",
   "docker.io/rclone/rclone:1.75.1": "sha256:45401ad7410db1d67ffdb58e19059ad20b0d8e0285a60e38bbec55cc1019c7a5",
   "docker.io/rook/ceph:v1.20.3": "sha256:da3c5046074ddc01bd2d162f7da3c3098e2f117fa5093df827e55f7e35899add",
   "ghcr.io/goharbor/trivy-adapter-photon:v2.15.0": "sha256:6fd6de9cfbbb04cb1d94722cfa01cf71b8994d3f9e7891d3b03a89a7536480ba",

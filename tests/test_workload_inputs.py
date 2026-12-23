@@ -263,8 +263,11 @@ class ChartTests(unittest.TestCase):
             container["volumeMounts"][-1]["mountPath"], "/attachments/acme/" + "b" * 32
         )
         image, sha = container["image"].split("@")
-        lock = json.loads((chart.parents[1] / "images/lock.json").read_text())
-        self.assertEqual(sha, lock[image])
+        self.assertEqual(image, "docker.io/library/python:3.13-slim")
+        self.assertEqual(
+            sha,
+            "sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f",
+        )
         self.assertEqual(
             docs["ConfigMap"]["data"]["workload_inputs.py"],
             Path(inputs.__file__).read_text(),
