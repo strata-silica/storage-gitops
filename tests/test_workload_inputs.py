@@ -286,7 +286,7 @@ class ChartTests(unittest.TestCase):
         values = yaml.safe_load((fixture / "values.yaml").read_text())
         cert = docs["Certificate"]["spec"]
         self.assertEqual(cert["secretName"], values["tlsSecret"])
-        self.assertEqual(cert["dnsNames"], ["workload-inputs-reader.service.re8ch.com"])
+        self.assertEqual(cert["dnsNames"], ["workload-inputs-reader.re8ch.com"])
         seed = docs["Job"]["spec"]["template"]["spec"]
         self.assertFalse(seed["automountServiceAccountToken"])
         claim = docs["PersistentVolumeClaim"]["metadata"]["name"]
