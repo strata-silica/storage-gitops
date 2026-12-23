@@ -165,7 +165,7 @@ class Tests(unittest.TestCase):
         tls.load_cert_chain(cert, key)
         client = ssl.create_default_context(cafile=str(cert))
         with (
-            inputs.Server(self.root, 0, tls) as server,
+            inputs.Server(self.root, 0, lambda: tls) as server,
             patch("workload_reader.workload_inputs.authorize") as auth,
         ):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -273,3 +273,46 @@ class ChartTests(unittest.TestCase):
             docs["ConfigMap"]["data"]["workload_inputs.py"],
             Path(inputs.__file__).read_text(),
         )
+
+    def test_customer_fixture(self):
+        import shutil
+        import yaml
+
+        chart = Path(inputs.__file__).parent
+        fixture = chart.parents[2] / "customers/re8ch/workload-inputs"
+        docs = {doc["kind"]: doc for doc in yaml.safe_load_all(
+            (fixture / "bootstrap.yaml").read_text()
+        )}
+        values = yaml.safe_load((fixture / "values.yaml").read_text())
+        cert = docs["Certificate"]["spec"]
+        self.assertEqual(cert["secretName"], values["tlsSecret"])
+        self.assertEqual(cert["dnsNames"], ["workload-inputs-reader.service.re8ch.com"])
+        seed = docs["Job"]["spec"]["template"]["spec"]
+        self.assertFalse(seed["automountServiceAccountToken"])
+        claim = docs["PersistentVolumeClaim"]["metadata"]["name"]
+        self.assertEqual(seed["volumes"][0]["persistentVolumeClaim"]["claimName"], claim)
+        self.assertEqual(values["bindings"][0]["claimName"], claim)
+        with tempfile.TemporaryDirectory() as tmp:
+            code = seed["containers"][0]["args"][0].replace('"/fixture"', repr(tmp))
+            cmd = [sys.executable, "-I", "-B", "-c", code]
+            subprocess.run(cmd, check=True)
+            self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+            data = (Path(tmp) / "v1").read_bytes()
+            self.assertEqual(len(data), 23)
+            self.assertEqual(hashlib.sha256(data).hexdigest(),
+                             "110e9b0ab4a39db1613cd7dff205c240a4ed55467e5b4f021a775ca2437bfa35")
+        if not shutil.which("helm"):
+            return
+        rendered = subprocess.check_output([
+            "helm", "template", "workload-inputs", str(chart), "-n", "storage-fabric",
+            "-f", str(fixture / "values.yaml")
+        ])
+        policy = next(d for d in yaml.safe_load_all(rendered) if d["kind"] == "NetworkPolicy")
+        peers = policy["spec"]["ingress"][0]["from"]
+        self.assertEqual([p["podSelector"]["matchLabels"] for p in peers], [
+            {"app": "harbor-supply-chain"},
+            {"app.kubernetes.io/name": "workload-executor"},
+        ])
+        for peer in peers:
+            self.assertEqual(peer["namespaceSelector"]["matchLabels"],
+                             {"kubernetes.io/metadata.name": "tenant-infrastructure"})
