@@ -1,0 +1,12 @@
+enabled: true
+tlsSecret: workload-inputs-reader-tls
+bindings:
+  - tenant: re8ch
+    bindingID: 40d9e3326e4d4567aaabca8bc50eab34
+    claimName: workload-inputs-fixture
+consumers:
+  - namespace: tenant-infrastructure
+    name: harbor-supply-chain
+    label: app
+  - namespace: tenant-infrastructure
+    name: workload-executor

@@ -15,7 +15,7 @@
 {{- $_ := set $seen (printf "id/%s" .bindingID) true }}
 {{- end }}
 {{- range .Values.consumers }}
-{{- if not (and (regexMatch $label .namespace) (regexMatch $label .name)) }}
+{{- if not (and (regexMatch $label .namespace) (regexMatch $label .name) (has (default "app.kubernetes.io/name" .label) (list "app" "app.kubernetes.io/name"))) }}
 {{- fail "require consumer namespace and name labels" }}
 {{- end }}
 {{- end }}
@@ -115,7 +115,7 @@ spec:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: {{ .namespace | quote }}}
           podSelector:
-            matchLabels: {app.kubernetes.io/name: {{ .name | quote }}}
+            matchLabels: { {{ default "app.kubernetes.io/name" .label | quote }}: {{ .name | quote }} }
 {{- end }}
       ports: [{protocol: TCP, port: 9271}]
 {{- end }}

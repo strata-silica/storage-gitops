@@ -215,7 +215,8 @@ class Server(ThreadingHTTPServer):
             return super().finish_request(request, address)
         request.settimeout(10)
         try:
-            with self.tls.wrap_socket(request, server_side=True) as stream:
+            tls = self.tls() if callable(self.tls) else self.tls
+            with tls.wrap_socket(request, server_side=True) as stream:
                 super().finish_request(stream, address)
         except OSError:
             return
@@ -253,9 +254,14 @@ def main(args):
         parser.error("require an absolute, mounted attachment directory")
     tls = None
     if options.tls_cert and options.tls_key:
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.minimum_version = ssl.TLSVersion.TLSv1_2
-        tls.load_cert_chain(options.tls_cert, options.tls_key)
+        # Reload the projected certificate after cert-manager rotation.
+        def tls():
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.load_cert_chain(options.tls_cert, options.tls_key)
+            return context
+
+        tls()
     elif options.tls_cert or options.tls_key or options.host != "127.0.0.1":
         parser.error("non-loopback services require --tls-cert and --tls-key")
     with Server(options.root, options.port, tls, options.host) as server:
