@@ -197,7 +197,7 @@ def main(argv=None):
         import harbor_access
         return harbor_access.main(arguments[1:])
     if arguments[:1] == ["workload-inputs"]:
-        import workload_inputs
+        from workload_reader import workload_inputs
         return workload_inputs.main(arguments[1:])
     if arguments[:1] == ["images"]:
         import image_gate

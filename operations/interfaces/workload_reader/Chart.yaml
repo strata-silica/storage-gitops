@@ -1,0 +1,5 @@
+apiVersion: v2
+name: workload-reader
+description: Private read-only versioned inputs for authorized workloads
+type: application
+version: 0.1.0

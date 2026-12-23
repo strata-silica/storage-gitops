@@ -161,13 +161,6 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if self.path != PATH:
-            return self.reply(404)
-        auth = self.headers.get_all("Authorization", [])
-        if len(auth) != 1 or not re.fullmatch(
-            r"Bearer [A-Za-z0-9._-]{16,8192}", auth[0]
-        ):
-            return self.reply(401)
         sizes = self.headers.get_all("Content-Length", [])
         if (
             "Transfer-Encoding" in self.headers
@@ -181,6 +174,13 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(int(sizes[0]))
             if len(raw) != int(sizes[0]):
                 return self.reply(400)
+            if self.path != PATH:
+                return self.reply(404)
+            auth = self.headers.get_all("Authorization", [])
+            if len(auth) != 1 or not re.fullmatch(
+                r"Bearer [A-Za-z0-9._-]{16,8192}", auth[0]
+            ):
+                return self.reply(401)
             scope = json.loads(raw, object_pairs_hook=unique)
             data = read_version(self.server.root, scope, auth[0])
         except (ValueError, RecursionError):
@@ -251,3 +251,9 @@ def main(args):
         parser.error("non-loopback services require --tls-cert and --tls-key")
     with Server(options.root, options.port, tls, options.host) as server:
         server.serve_forever()
+
+
+if __name__ == "__main__":
+    import sys
+
+    main(sys.argv[1:])

@@ -13,7 +13,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "operations/interfaces"))
-import workload_inputs as inputs
+from workload_reader import workload_inputs as inputs
 
 CONTENT = b"binary\x00config\xff"
 AUTH = "Bearer " + "t" * 32
@@ -76,7 +76,7 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             inputs.Server(self.root, 0, host="0.0.0.0")
 
-    @patch("workload_inputs.authorize")
+    @patch("workload_reader.workload_inputs.authorize")
     def test_substitution(self, authorize):
         for change in [
             dict(sizeBytes=1),
@@ -104,7 +104,9 @@ class Tests(unittest.TestCase):
             inputs.read_version(self.root, RUNTIME, AUTH)
 
     def test_decision(self):
-        with patch("workload_inputs.http.client.HTTPSConnection") as connect:
+        with patch(
+            "workload_reader.workload_inputs.http.client.HTTPSConnection"
+        ) as connect:
             response = connect.return_value.getresponse.return_value
             response.status = 200
             now = datetime.now(timezone.utc)
@@ -163,7 +165,7 @@ class Tests(unittest.TestCase):
         client = ssl.create_default_context(cafile=str(cert))
         with (
             inputs.Server(self.root, 0, tls) as server,
-            patch("workload_inputs.authorize") as auth,
+            patch("workload_reader.workload_inputs.authorize") as auth,
         ):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -197,3 +199,73 @@ class Tests(unittest.TestCase):
                 thread.join()
         self.assertEqual(self.file.read_bytes(), CONTENT)
         self.assertEqual(list(self.file.parent.iterdir()), [self.file])
+
+
+class ChartTests(unittest.TestCase):
+    def test_private_attachment(self):
+        import shutil
+        import yaml
+
+        if not shutil.which("helm"):
+            self.skipTest("helm unavailable")
+        chart = Path(inputs.__file__).parent
+
+        def render(values):
+            return subprocess.run(
+                [
+                    "helm",
+                    "template",
+                    "workload-inputs",
+                    str(chart),
+                    "--namespace",
+                    "storage-fabric",
+                    "-f",
+                    "-",
+                ],
+                input=json.dumps(values),
+                capture_output=True,
+                text=True,
+            )
+
+        binding = dict(tenant="acme", bindingID="b" * 32, claimName="tenant-config")
+        enabled = dict(
+            enabled=True,
+            tlsSecret="workload-inputs-reader-tls",
+            bindings=[binding],
+            consumers=[
+                dict(namespace="builders", name="builder"),
+                dict(namespace="runtime", name="executor"),
+            ],
+        )
+        self.assertFalse(render({}).stdout.strip())
+        for change in [
+            dict(bindings=[]),
+            dict(bindings=[binding, binding]),
+            dict(consumers=[]),
+            dict(tlsSecret="../x"),
+            dict(bindings=[dict(binding, tenant="../x")]),
+        ]:
+            self.assertNotEqual(render(dict(enabled, **change)).returncode, 0)
+        run = render(enabled)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        docs = {doc["kind"]: doc for doc in yaml.safe_load_all(run.stdout)}
+        self.assertEqual(
+            set(docs), {"Deployment", "ConfigMap", "Service", "NetworkPolicy"}
+        )
+        self.assertEqual(docs["Service"]["spec"]["type"], "ClusterIP")
+        self.assertEqual(len(docs["NetworkPolicy"]["spec"]["ingress"][0]["from"]), 2)
+        pod = docs["Deployment"]["spec"]["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        self.assertTrue(pod["volumes"][-1]["persistentVolumeClaim"]["readOnly"])
+        container = pod["containers"][0]
+        self.assertTrue(all(mount["readOnly"] for mount in container["volumeMounts"]))
+        self.assertEqual(
+            container["volumeMounts"][-1]["mountPath"], "/attachments/acme/" + "b" * 32
+        )
+        image, sha = container["image"].split("@")
+        lock = json.loads((chart.parents[1] / "images/lock.json").read_text())
+        self.assertEqual(sha, lock[image])
+        self.assertEqual(
+            docs["ConfigMap"]["data"]["workload_inputs.py"],
+            Path(inputs.__file__).read_text(),
+        )

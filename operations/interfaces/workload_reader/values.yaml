@@ -1,0 +1,6 @@
+enabled: false
+tlsSecret: ""
+# Each binding specifies tenant, bindingID, and an existing claimName.
+bindings: []
+# Select each allowed consumer by namespace and app.kubernetes.io/name.
+consumers: []

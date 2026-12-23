@@ -222,3 +222,15 @@ bind the Git URL and Dockerfile. Both phases bind the tenant, workload, revision
 and template digest. The reader checks authority before and after reading and
 returns only the verified bytes as application/octet-stream. Recheck the digest
 at the consumer. Supply secrets separately through the runtime secret binding.
+
+The signed installer contains an opt-in Helm chart in
+`operations/interfaces/workload_reader`. Package this directory with Helm and
+use the existing reviewed storage delivery process. The default render is empty.
+Set `enabled` to true, `tlsSecret` to an existing certificate for the internal
+Service DNS name, `bindings` to records with tenant, bindingID and claimName,
+and `consumers` to namespace and name pairs for authorized pods. Each claim
+must be dedicated to one binding and readable by UID 65532. The chart creates
+a ClusterIP named `<release>-reader` with port 443, ingress NetworkPolicy,
+immutable program ConfigMap and non-root Deployment. It does not create or
+modify PVCs or TLS material. Renew the certificate with a reviewed restart.
+Verify CNI enforcement, consumer trust and real authorization before promotion.
