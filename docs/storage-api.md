@@ -355,3 +355,29 @@ a GCS upload trace header plus a JSON 403 forbidden from the same object's
 metadata API using the same access token. Verify the IAM policy independently.
 Then follow the same tenant denial, detach and retention checks. Removing
 namespace RBAC alone cannot invalidate a Google token or disable the pool.
+
+## Bounded object relay
+
+The optional `relay.py` adapter accepts only a versioned GCS favicon to
+R2, then the identical R2 key to S3 in eu-north-1. Both staging keys use
+`pilot/strata-250/<32 lowercase hex digits>/favicon.svg`. Each leg needs its
+own service account, immutable ConfigMap and exact-name GET Role. A tenant
+administrator reviews and issues the serialized `relay.grant(spec)` under
+`data.grant`. Pin its UID in the Job after creation. Verify provider account
+ownership and transfer costs independently before authorizing either leg.
+
+The grant names both endpoints, source generation for GCS, tenant, principal,
+epoch, expiry, operations and expected SHA-256 for exactly 227 bytes. Issue
+separate short-lived credentials for each role. Copy and replay require
+source read and destination create. Verification requires destination read
+only. Credentials never belong in the spec or grant.
+
+Run `copy` once, `verify` independently, `replay` against the confirmed existing
+object and `verify` again.
+Every write is a single [conditional PUT on R2](https://developers.cloudflare.com/r2/api/s3/api/)
+or [S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)
+with `If-None-Match: *`. Replay requires 412 PreconditionFailed and reads the
+source again. It is a real create attempt if the key disappears, so preserve
+the destination until all tests finish. No overwrite retry, list, sync,
+delete or rollback is performed. Revoke provider grants independently of
+namespace RBAC. A failed post-write recheck does not undo a committed write.
