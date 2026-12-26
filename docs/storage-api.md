@@ -262,3 +262,22 @@ installation's public service owner. Declare GET paths
 `/catalog/openapi.json` and `/v1/catalog/capabilities` to Service
 `re8ch-default/strata-storage`, port 8080, without redirects or rewrites.
 The existing apps domain is not the token audience.
+
+## Compare an existing AWS object with a grant snapshot
+
+Use `storagectl plan --attach-only snapshot.json --file service.json` for an
+offline comparison. The service requires a named S3 dependency without a quota
+and an `attachments` map keyed by dependency name. Each entry specifies tenant,
+principal, provider (aws), providerAccount (12 digits), resource (literal object
+ARN), positive integer epoch and operation (s3:GetObject). This pilot accepts
+simple bucket names without dots and keys with alphanumeric, dot, dash,
+underscore and slash characters. The independent snapshot has the same
+serviceRef and a grants map with identical scope, active set to true and
+operations containing only s3:GetObject in place of operation.
+
+The snapshot is an input to comparison. It cannot authenticate a caller or
+prove freshness. Obtain the current grant from its authority at use time.
+No credentials, provider calls, detach writes or provisioning actions are
+produced. Discarding the match leaves the object intact. Activation still
+requires current authorization, verified transport and a consumer read using
+the expected bucket owner.
