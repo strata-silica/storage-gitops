@@ -163,10 +163,34 @@ def r2_client(owner):
     )
 
 
-def r2_denied(response):
-    return response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 403 and (
-        response.get("Error", {}).get("Code")
-        in ("AccessDenied", "InvalidAccessKeyId", "InvalidToken")
+R2_DENIALS = {
+    (401, "Unauthorized"),
+    (403, "AccessDenied"),
+    (403, "InvalidAccessKeyId"),
+    (403, "InvalidToken"),
+}
+R2_CODES = {code for _, code in R2_DENIALS} | {
+    "InvalidRequest",
+    "InvalidArgument",
+    "AuthorizationHeaderMalformed",
+    "SignatureDoesNotMatch",
+    "ExpiredRequest",
+    "ExpiredToken",
+    "NoSuchKey",
+    "NoSuchBucket",
+    "NotEntitled",
+    "InternalError",
+    "SlowDown",
+}
+
+
+def r2_error(response):
+    status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+    code = response.get("Error", {}).get("Code")
+    # Never log provider messages, request identifiers or arbitrary error fields.
+    return (
+        status if type(status) is int and 100 <= status <= 599 else 0,
+        code if isinstance(code, str) and code in R2_CODES else "Other",
     )
 
 
@@ -237,11 +261,15 @@ def run(spec, phase):
     try:
         obj = s3.get_object(**args)
     except ClientError as error:
-        if phase == "r2-revoked" and r2_denied(error.response):
+        if r2:
+            status, code = r2_error(error.response)
+            print("R2 GetObject", status, code, flush=True)
+            if phase != "r2-revoked" or (status, code) not in R2_DENIALS:
+                raise
             check(
                 match(kube(path), spec, principal["username"]) == scope, "grant changed"
             )
-            print("PASS revoked R2 GetObject 403", error.response["Error"]["Code"])
+            print("PASS revoked R2 GetObject", status, code)
             return
         if phase == "aws-revoked" and error.response["Error"]["Code"] == "AccessDenied":
             print("PASS revoked GetObject AccessDenied")
