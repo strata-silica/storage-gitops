@@ -281,7 +281,7 @@ and operation. The supported subset is shown below.
 Resource strings are comparison identifiers. Obtain ownership independently
 from the provider. Matching a storage account name alone cannot establish an
 Azure tenant. A matching read action does not establish the full effective
-permissions of a provider credential. Only AWS has a Pod reader here.
+permissions of a provider credential. AWS and R2 have Pod readers here.
 The pilot accepts
 simple bucket names without dots and keys with alphanumeric, dot, dash,
 underscore and slash characters. The independent snapshot has the same
@@ -315,3 +315,20 @@ remove the RoleBinding and require Kubernetes 403 without mounting identity
 material. Remove the binding ConfigMap only after revoking both permissions.
 Verify the original object independently. No storage resource is provisioned
 or deleted by this adapter. This does not register a tenant catalog class.
+
+
+For R2 specify `provider=cloudflare`, the 32-character account ID as
+`owner`, a literal `bucket` and `key`, expected `size` (1–1024 bytes) and
+SHA-256 hex `digest`. Restrict [temporary credentials](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/)
+to the object and mount only `accessKeyId`, `secretAccessKey` and
+`sessionToken` from the Secret broker. Keep the parent credential outside
+the workload. The reader pins the account in the global R2 S3 TLS host and
+uses path-style signing. It does not use AWS STS or ExpectedBucketOwner.
+
+A rejected unsigned HEAD with a Cloudflare trace header proves transport
+only. After a successful read, revoke the provider identity independently
+and run `r2-revoked` with the same Secret and live grant. Require GetObject
+403 with AccessDenied, InvalidAccessKeyId or InvalidToken. Observe the
+provider-side revocation and credential lifetime independently, since an
+HTTP error alone cannot prove why access ended. Follow the same
+`tenant-revoked`, detach and retention checks as the AWS pilot.
