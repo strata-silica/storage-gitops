@@ -2,6 +2,8 @@
 
 import json
 
+from s3_reader import provider_name, wif_audience
+
 IMAGE = "docker.io/library/python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f"
 BOOT = """
 import hashlib, pathlib, urllib.request
@@ -17,14 +19,9 @@ p.chmod(0o500)
 
 
 def job(binding, phase, code, identity):
-    provider = binding.get("provider", "aws")
-    if provider not in ("aws", "cloudflare"):
-        raise ValueError("provider")
-    r2 = provider == "cloudflare"
-    if phase not in ("read", "r2-revoked" if r2 else "aws-revoked", "tenant-revoked"):
-        raise ValueError("phase")
+    name = provider_name(binding, phase)
     labels = {
-        "app.kubernetes.io/name": "strata-r2-reader" if r2 else "strata-s3-reader",
+        "app.kubernetes.io/name": f"strata-{name}-reader",
         "tenancy.re8ch.com/tenant": binding["tenant"],
     }
     mounts = [
@@ -46,11 +43,26 @@ def job(binding, phase, code, identity):
     )
     if phase != "tenant-revoked":
         mounts.append(dict(name="identity", mountPath="/identity", readOnly=True))
+    if phase != "tenant-revoked" and name == "gcs":
+        token = dict(
+            audience="https:" + wif_audience(binding),
+            path="token",
+            expirationSeconds=600,
+        )
+        volumes.append(
+            dict(
+                name="identity",
+                projected=dict(
+                    defaultMode=0o440, sources=[dict(serviceAccountToken=token)]
+                ),
+            )
+        )
+    elif phase != "tenant-revoked":
         volumes.append(
             dict(name="identity", secret=dict(secretName=identity, defaultMode=0o440))
         )
         install = "python -m pip install --disable-pip-version-check --no-cache-dir --require-hashes --only-binary=:all: -r /code/s3-reader.lock --target /tmp/sdk"
-        if not r2:
+        if name == "s3":
             install += " && python - <<'PYTHON'\n" + BOOT + "\nPYTHON"
         init = [
             dict(

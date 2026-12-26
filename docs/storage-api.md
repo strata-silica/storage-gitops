@@ -281,7 +281,7 @@ and operation. The supported subset is shown below.
 Resource strings are comparison identifiers. Obtain ownership independently
 from the provider. Matching a storage account name alone cannot establish an
 Azure tenant. A matching read action does not establish the full effective
-permissions of a provider credential. AWS and R2 have Pod readers here.
+permissions of a provider credential. AWS, R2 and GCS have Pod readers here.
 The pilot accepts
 simple bucket names without dots and keys with alphanumeric, dot, dash,
 underscore and slash characters. The independent snapshot has the same
@@ -333,3 +333,19 @@ or 403 with AccessDenied, InvalidAccessKeyId or InvalidToken. Observe the
 provider-side revocation and credential lifetime independently, since an
 HTTP error alone cannot prove why access ended. Follow the same
 `tenant-revoked`, detach and retention checks as the AWS pilot.
+
+For GCS use `provider=gcp`, the bucket project ID as `owner`, literal
+`bucket` and `key`, `size` (1–1024 bytes), SHA-256 hex `digest` and the full
+`//iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER`
+as `audience`. Verify bucket ownership independently and restrict the pool
+provider to the expected cluster issuer, service account subject and UID.
+Grant the federated principal direct, time-limited access to only the exact
+object. The projected Kubernetes JWT uses the HTTPS form of the audience
+and is exchanged via [Google STS](https://docs.cloud.google.com/iam/docs/reference/sts/rest/v1/TopLevel/token)
+for a read-only storage token. No provider Secret or SDK is mounted.
+
+After a successful read, remove the object grant while keeping WIF active.
+Run `gcs-revoked` and require a successful exchange followed by a forbidden
+403 on the same GCS media request. Verify the IAM policy independently.
+Then follow the same tenant denial, detach and retention checks. Removing
+namespace RBAC alone cannot invalidate a Google token or disable the pool.
