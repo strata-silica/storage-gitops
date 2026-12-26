@@ -20,8 +20,49 @@ p.chmod(0o500)
 
 def job(binding, phase, code, identity):
     name = provider_name(binding, phase)
+    identities = []
+    if phase != "tenant-revoked":
+        volume = (
+            wif_volume(binding)
+            if name == "gcs"
+            else secret_volume("identity", identity)
+        )
+        identities.append(volume)
+    return sandbox(
+        binding,
+        phase,
+        code,
+        f"strata-{name}-reader",
+        "/code/s3_reader.py",
+        identities,
+        sdk=bool(identities) and name != "gcs",
+        signing_helper=name == "s3",
+    )
+
+
+def secret_volume(name, identity):
+    if not identity:
+        raise ValueError("missing credential reference")
+    return dict(name=name, secret=dict(secretName=identity, defaultMode=0o440))
+
+
+def wif_volume(binding):
+    token = dict(
+        audience="https:" + wif_audience(binding),
+        path="token",
+        expirationSeconds=600,
+    )
+    return dict(
+        name="identity",
+        projected=dict(defaultMode=0o440, sources=[dict(serviceAccountToken=token)]),
+    )
+
+
+def sandbox(
+    binding, phase, code, label, script, identities, *, sdk, signing_helper=False
+):
     labels = {
-        "app.kubernetes.io/name": f"strata-{name}-reader",
+        "app.kubernetes.io/name": label,
         "tenancy.re8ch.com/tenant": binding["tenant"],
     }
     mounts = [
@@ -41,28 +82,13 @@ def job(binding, phase, code, identity):
     resources = dict(
         requests=dict(cpu="50m", memory="96Mi"), limits=dict(cpu="500m", memory="384Mi")
     )
-    if phase != "tenant-revoked":
-        mounts.append(dict(name="identity", mountPath="/identity", readOnly=True))
-    if phase != "tenant-revoked" and name == "gcs":
-        token = dict(
-            audience="https:" + wif_audience(binding),
-            path="token",
-            expirationSeconds=600,
-        )
-        volumes.append(
-            dict(
-                name="identity",
-                projected=dict(
-                    defaultMode=0o440, sources=[dict(serviceAccountToken=token)]
-                ),
-            )
-        )
-    elif phase != "tenant-revoked":
-        volumes.append(
-            dict(name="identity", secret=dict(secretName=identity, defaultMode=0o440))
-        )
+    for volume in identities:
+        volumes.append(volume)
+        name = volume["name"]
+        mounts.append(dict(name=name, mountPath="/" + name, readOnly=True))
+    if sdk:
         install = "python -m pip install --disable-pip-version-check --no-cache-dir --require-hashes --only-binary=:all: -r /code/s3-reader.lock --target /tmp/sdk"
-        if name == "s3":
+        if signing_helper:
             install += " && python - <<'PYTHON'\n" + BOOT + "\nPYTHON"
         init = [
             dict(
@@ -80,7 +106,7 @@ def job(binding, phase, code, identity):
         image=IMAGE,
         resources=resources,
         securityContext=security,
-        command=["python", "-Bu", "/code/s3_reader.py"],
+        command=["python", "-Bu", script],
         volumeMounts=mounts,
         env=[
             dict(name="BINDING", value=json.dumps(binding)),

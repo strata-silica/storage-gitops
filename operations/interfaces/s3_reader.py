@@ -72,7 +72,7 @@ def requested_scope(spec):
     )
 
 
-def match(binding, spec, principal):
+def live_grant(binding, spec, principal):
     namespace = spec["namespace"]
     meta = binding["metadata"]
     check(
@@ -88,6 +88,11 @@ def match(binding, spec, principal):
     check(
         principal == f"system:serviceaccount:{namespace}:{spec['account']}", "principal"
     )
+    return grant
+
+
+def match(binding, spec, principal):
+    grant = live_grant(binding, spec, principal)
     scope = requested_scope(spec)
     service = dict(
         serviceRef=spec["service"],
@@ -297,7 +302,7 @@ def gcs_read(spec, path, phase):
         print("GCS media", response.status, flush=True)
         if phase == "read":
             check(response.status == 200, "media")
-            return response.read(1025)
+            return response.read(spec["size"] + 1)
         if gcs_denial(response):
             return None
     finally:
@@ -316,6 +321,19 @@ def gcs_read(spec, path, phase):
         conn.close()
 
 
+def subject(spec):
+    ns = (SA / "namespace").read_text().strip()
+    check(ns == spec["namespace"], "namespace")
+    principal = kube(
+        "/apis/authentication.k8s.io/v1/selfsubjectreviews",
+        dict(apiVersion="authentication.k8s.io/v1", kind="SelfSubjectReview"),
+    )["status"]["userInfo"]
+    check(principal["uid"] == spec["accountUID"], "subject")
+    path = f"/api/v1/namespaces/{ns}/configmaps/{spec['name']}"
+    print("PASS service account UID", flush=True)
+    return principal, path
+
+
 def run(spec, phase):
     name = provider_name(spec, phase)
     r2, gcs = name == "r2", name == "gcs"
@@ -328,15 +346,7 @@ def run(spec, phase):
             and _object_read("gcs" if gcs else "s3", requested_scope(spec)),
             "object",
         )
-    ns = (SA / "namespace").read_text().strip()
-    check(ns == spec["namespace"], "namespace")
-    principal = kube(
-        "/apis/authentication.k8s.io/v1/selfsubjectreviews",
-        dict(apiVersion="authentication.k8s.io/v1", kind="SelfSubjectReview"),
-    )["status"]["userInfo"]
-    check(principal["uid"] == spec["accountUID"], "subject")
-    path = f"/api/v1/namespaces/{ns}/configmaps/{spec['name']}"
-    print("PASS service account UID", flush=True)
+    principal, path = subject(spec)
     if gcs:
         host = "storage.googleapis.com"
         target = f"/download/storage/v1/b/{spec['bucket']}/o/{quote(spec['key'], safe='')}?alt=media"
