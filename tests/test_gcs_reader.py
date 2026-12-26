@@ -112,7 +112,13 @@ class FederatedRead(unittest.TestCase):
             pod("read")
 
     def execute(
-        self, phase="read", status=200, content=b"abc", sts_status=200, after=None
+        self,
+        phase="read",
+        status=200,
+        content=b"abc",
+        sts_status=200,
+        after=None,
+        host="sts.googleapis.com",
     ):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -145,8 +151,24 @@ class FederatedRead(unittest.TestCase):
             hosts = [call.args[0] for call in https.call_args_list]
             expected = ["storage.googleapis.com"]
             if phase != "tenant-revoked":
-                expected.extend(["sts.googleapis.com", "storage.googleapis.com"])
+                expected.extend([host, "storage.googleapis.com"])
             self.assertEqual(hosts, expected)
+
+    def test_regional_sts(self):
+        for region in ("africa-south1", "europe-west1", "asia-east1"):
+            with self.subTest(region=region), patch.dict(self.spec, stsRegion=region):
+                self.execute(host=f"sts.{region}.rep.googleapis.com")
+                self.assertEqual(
+                    self.sts.request.call_args.args[:2], ("POST", "/v1/token")
+                )
+        for invalid in ("other", "africa-south1.example.com", None, []):
+            with (
+                self.subTest(region=invalid),
+                patch("http.client.HTTPSConnection") as https,
+            ):
+                with self.assertRaises(ValueError):
+                    reader.federate(dict(self.spec, stsRegion=invalid))
+                https.assert_not_called()
 
     def test_federated_read(self):
         self.execute()

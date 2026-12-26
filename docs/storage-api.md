@@ -343,6 +343,10 @@ Grant the federated principal direct, time-limited access to only the exact
 object. The projected Kubernetes JWT uses the HTTPS form of the audience
 and is exchanged via [Google STS](https://docs.cloud.google.com/iam/docs/reference/sts/rest/v1/TopLevel/token)
 for a read-only storage token. No provider Secret or SDK is mounted.
+The default STS endpoint is global. For a [regional exchange](https://docs.cloud.google.com/iam/docs/best-practices-for-using-workload-identity-federation)
+set `stsRegion` to `africa-south1`, `europe-west1` or `asia-east1`.
+The host is pinned and never falls back to a different region. The provider
+audience and GCS download endpoint are unchanged.
 
 After a successful read, remove the object grant while keeping WIF active.
 Run `gcs-revoked` and require a successful exchange followed by a forbidden

@@ -220,7 +220,18 @@ def wif_audience(spec):
     return audience
 
 
+# A projected credential may be sent only to one of these fixed Google hosts.
+STS_ENDPOINTS = {
+    "global": "sts.googleapis.com",
+    "europe-west1": "sts.europe-west1.rep.googleapis.com",
+    "asia-east1": "sts.asia-east1.rep.googleapis.com",
+    "africa-south1": "sts.africa-south1.rep.googleapis.com",
+}
+
+
 def federate(spec):
+    region = spec.get("stsRegion", "global")
+    check(isinstance(region, str) and region in STS_ENDPOINTS, "STS region")
     body = urlencode(
         dict(
             audience=wif_audience(spec),
@@ -231,7 +242,7 @@ def federate(spec):
             subject_token=Path("/identity/token").read_text().strip(),
         )
     )
-    conn = http.client.HTTPSConnection("sts.googleapis.com", timeout=15)
+    conn = http.client.HTTPSConnection(STS_ENDPOINTS[region], timeout=15)
     try:
         conn.request(
             "POST",
