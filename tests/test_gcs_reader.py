@@ -190,6 +190,57 @@ class FederatedRead(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.execute(after=PermissionError())
 
+    def test_plain_media_denial_needs_metadata_confirmation(self):
+        media, metadata = Mock(), Mock()
+        denied = media.getresponse.return_value
+        denied.status = 403
+        denied.read.return_value = b"private text"
+        denied.getheader.return_value = "trace"
+        response = metadata.getresponse.return_value
+        response.status = 403
+        response.read.return_value = (
+            b'{"error":{"code":403,"errors":[{"reason":"forbidden"}]}}'
+        )
+
+        def verify():
+            with (
+                patch.object(reader, "federate", return_value="opaque"),
+                patch("http.client.HTTPSConnection", side_effect=[media, metadata]),
+            ):
+                reader.gcs_read(
+                    self.spec,
+                    "/download/storage/v1/b/demo-bucket/o/dir%2Fa?alt=media",
+                    "gcs-revoked",
+                )
+
+        with patch("sys.stdout", new_callable=io.StringIO) as log:
+            verify()
+        self.assertNotIn("private text", log.getvalue())
+        self.assertNotIn("opaque", log.getvalue())
+        metadata.request.assert_called_once_with(
+            "GET",
+            "/storage/v1/b/demo-bucket/o/dir%2Fa?fields=size",
+            headers=media.request.call_args.kwargs["headers"],
+        )
+        denied.getheader.assert_called_once_with("x-guploader-uploadid")
+        for status in (200, 401, 404, 500):
+            response.status = status
+            with self.subTest(status=status), self.assertRaises(ValueError):
+                verify()
+        response.status = 403
+        for error in (
+            b"denied",
+            b'{"error":{"code":403,"errors":[{"reason":"rateLimitExceeded"}]}}',
+        ):
+            response.read.return_value = error
+            with self.assertRaises(ValueError):
+                verify()
+        denied.getheader.return_value = None
+        metadata.reset_mock()
+        with self.assertRaises(ValueError):
+            verify()
+        metadata.request.assert_not_called()
+
     def test_revocation(self):
         self.execute("tenant-revoked")
         self.sts.request.assert_not_called()

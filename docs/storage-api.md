@@ -350,6 +350,8 @@ audience and GCS download endpoint are unchanged.
 
 After a successful read, remove the object grant while keeping WIF active.
 Run `gcs-revoked` and require a successful exchange followed by a forbidden
-403 on the same GCS media request. Verify the IAM policy independently.
+403 on the same GCS media request. For a non-JSON media denial, require
+a GCS upload trace header plus a JSON 403 forbidden from the same object's
+metadata API using the same access token. Verify the IAM policy independently.
 Then follow the same tenant denial, detach and retention checks. Removing
 namespace RBAC alone cannot invalidate a Google token or disable the pool.
