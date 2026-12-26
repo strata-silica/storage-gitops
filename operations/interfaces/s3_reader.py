@@ -271,28 +271,47 @@ def federate(spec):
         conn.close()
 
 
+def gcs_denial(response):
+    check(response.status == 403, "provider still authorized")
+    try:
+        document = json.loads(response.read(8192))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        check(response.getheader("x-guploader-uploadid"), "missing GCS trace")
+        return False
+    error = document["error"]
+    check(
+        error["code"] == 403
+        and any(item.get("reason") == "forbidden" for item in error["errors"]),
+        "denial reason",
+    )
+    return True
+
+
 def gcs_read(spec, path, phase):
     token = federate(spec)
+    headers = {"Authorization": "Bearer " + token, "Cache-Control": "no-cache"}
     conn = http.client.HTTPSConnection("storage.googleapis.com", timeout=15)
     try:
-        conn.request(
-            "GET",
-            path,
-            headers={"Authorization": "Bearer " + token, "Cache-Control": "no-cache"},
-        )
+        conn.request("GET", path, headers=headers)
         response = conn.getresponse()
         print("GCS media", response.status, flush=True)
-        if phase == "gcs-revoked":
-            check(response.status == 403, "provider still authorized")
-            error = json.loads(response.read(8192))["error"]
-            check(
-                error["code"] == 403
-                and any(item.get("reason") == "forbidden" for item in error["errors"]),
-                "denial reason",
-            )
+        if phase == "read":
+            check(response.status == 200, "media")
+            return response.read(1025)
+        if gcs_denial(response):
             return None
-        check(response.status == 200, "media")
-        return response.read(1025)
+    finally:
+        conn.close()
+
+    # A download denial may be plain text. Confirm the same permission on
+    # the same object through the JSON metadata API before accepting it.
+    target = path.removeprefix("/download").removesuffix("?alt=media") + "?fields=size"
+    conn = http.client.HTTPSConnection("storage.googleapis.com", timeout=15)
+    try:
+        conn.request("GET", target, headers=headers)
+        response = conn.getresponse()
+        print("GCS metadata", response.status, flush=True)
+        check(gcs_denial(response), "expected JSON metadata denial")
     finally:
         conn.close()
 
