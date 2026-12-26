@@ -17,10 +17,14 @@ p.chmod(0o500)
 
 
 def job(binding, phase, code, identity):
-    if phase not in ("read", "aws-revoked", "tenant-revoked"):
+    provider = binding.get("provider", "aws")
+    if provider not in ("aws", "cloudflare"):
+        raise ValueError("provider")
+    r2 = provider == "cloudflare"
+    if phase not in ("read", "r2-revoked" if r2 else "aws-revoked", "tenant-revoked"):
         raise ValueError("phase")
     labels = {
-        "app.kubernetes.io/name": "strata-s3-reader",
+        "app.kubernetes.io/name": "strata-r2-reader" if r2 else "strata-s3-reader",
         "tenancy.re8ch.com/tenant": binding["tenant"],
     }
     mounts = [
@@ -45,6 +49,9 @@ def job(binding, phase, code, identity):
         volumes.append(
             dict(name="identity", secret=dict(secretName=identity, defaultMode=0o440))
         )
+        install = "python -m pip install --disable-pip-version-check --no-cache-dir --require-hashes --only-binary=:all: -r /code/s3-reader.lock --target /tmp/sdk"
+        if not r2:
+            install += " && python - <<'PYTHON'\n" + BOOT + "\nPYTHON"
         init = [
             dict(
                 name="dependencies",
@@ -53,11 +60,7 @@ def job(binding, phase, code, identity):
                 securityContext=security,
                 volumeMounts=mounts[:2],
                 command=["sh", "-ec"],
-                args=[
-                    "python -m pip install --disable-pip-version-check --no-cache-dir --require-hashes --only-binary=:all: -r /code/s3-reader.lock --target /tmp/sdk && python - <<'PYTHON'\n"
-                    + BOOT
-                    + "\nPYTHON"
-                ],
+                args=[install],
             )
         ]
     app = dict(

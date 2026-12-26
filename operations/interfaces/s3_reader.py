@@ -1,14 +1,15 @@
-"""One-object consumer. Require both live namespace RBAC and a matching AWS session."""
+"""One-object consumer. Require both live namespace RBAC and an independent provider identity."""
 
 import hashlib
 import http.client
 import json
 import os
+import re
 from pathlib import Path
 import ssl
 import subprocess
 
-from resources import match_attachments, parse_grant
+from resources import _object_read, match_attachments, parse_grant
 
 SA = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 REGION = "eu-north-1"
@@ -42,6 +43,24 @@ def kube(path, body=None):
         c.close()
 
 
+def requested_scope(spec):
+    provider = spec.get("provider", "aws")
+    check(provider in ("aws", "cloudflare"), "provider")
+    return dict(
+        tenant=spec["tenant"],
+        principal=spec["account"],
+        provider=provider,
+        providerAccount=spec["owner"],
+        resource=(
+            f"r2://{spec['bucket']}/{spec['key']}"
+            if provider == "cloudflare"
+            else f"arn:aws:s3:::{spec['bucket']}/pilot/fixture"
+        ),
+        operation="s3:GetObject",
+        epoch=spec["epoch"],
+    )
+
+
 def match(binding, spec, principal):
     namespace = spec["namespace"]
     meta = binding["metadata"]
@@ -58,15 +77,7 @@ def match(binding, spec, principal):
     check(
         principal == f"system:serviceaccount:{namespace}:{spec['account']}", "principal"
     )
-    scope = dict(
-        tenant=spec["tenant"],
-        principal=spec["account"],
-        provider="aws",
-        providerAccount=spec["owner"],
-        resource=f"arn:aws:s3:::{spec['bucket']}/pilot/fixture",
-        operation="s3:GetObject",
-        epoch=spec["epoch"],
-    )
+    scope = requested_scope(spec)
     service = dict(
         serviceRef=spec["service"],
         requires=[dict(name="data", protocol="s3")],
@@ -98,40 +109,8 @@ def credentials(spec):
     return json.loads(result.stdout)
 
 
-def run(spec, phase):
-
-    ns = (SA / "namespace").read_text().strip()
-    check(ns == spec["namespace"], "namespace")
-    principal = kube(
-        "/apis/authentication.k8s.io/v1/selfsubjectreviews",
-        dict(apiVersion="authentication.k8s.io/v1", kind="SelfSubjectReview"),
-    )["status"]["userInfo"]
-    check(principal["uid"] == spec["accountUID"], "subject")
-    path = f"/api/v1/namespaces/{ns}/configmaps/{spec['name']}"
-    print("PASS service account UID", flush=True)
-    host = f"{spec['bucket']}.s3.{REGION}.amazonaws.com"
-    client = http.client.HTTPSConnection(host, timeout=12)
-    try:
-        client.request("HEAD", "/pilot/fixture")
-        response = client.getresponse()
-        check(
-            response.status == 403 and response.getheader("x-amz-request-id"),
-            "private endpoint",
-        )
-        print("PASS DNS TLS S3 anonymous 403", flush=True)
-    finally:
-        client.close()
-    if phase == "tenant-revoked":
-        try:
-            kube(path)
-        except PermissionError:
-            print("PASS tenant RBAC 403 before credentials")
-            return
-        raise ValueError("tenant still authorized")
-    scope = match(kube(path), spec, principal["username"])
-    print("PASS Strata live binding", flush=True)
+def aws_client(spec, scope):
     import boto3
-    from botocore.exceptions import ClientError
 
     creds = credentials(spec)
     session = boto3.Session(
@@ -155,9 +134,115 @@ def run(spec, phase):
         Key="pilot/fixture",
         ExpectedBucketOwner=scope["providerAccount"],
     )
+    return s3, args
+
+
+def r2_host(owner):
+    check(re.fullmatch(r"[0-9a-f]{32}", owner), "account")
+    return f"{owner}.r2.cloudflarestorage.com"
+
+
+def r2_client(owner):
+    import boto3
+    from botocore.config import Config
+
+    def field(name):
+        value = (Path("/identity") / name).read_text().strip()
+        check(value, "temporary credential")
+        return value
+
+    # R2 has no ExpectedBucketOwner. Pin the account in the TLS endpoint.
+    return boto3.client(
+        "s3",
+        endpoint_url="https://" + r2_host(owner),
+        region_name="auto",
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        aws_access_key_id=field("accessKeyId"),
+        aws_secret_access_key=field("secretAccessKey"),
+        aws_session_token=field("sessionToken"),
+    )
+
+
+def r2_denied(response):
+    return response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 403 and (
+        response.get("Error", {}).get("Code")
+        in ("AccessDenied", "InvalidAccessKeyId", "InvalidToken")
+    )
+
+
+def run(spec, phase):
+    provider = spec.get("provider", "aws")
+    check(provider in ("aws", "cloudflare"), "provider")
+    r2 = provider == "cloudflare"
+    check(
+        phase in ("read", "tenant-revoked", "r2-revoked" if r2 else "aws-revoked"),
+        "phase",
+    )
+    size = spec["size"] if r2 else 64
+    check(type(size) is int and 0 < size <= 1024, "size")
+
+    if r2:
+        check(
+            "/" not in spec["bucket"] and _object_read("s3", requested_scope(spec)),
+            "R2 object",
+        )
+    ns = (SA / "namespace").read_text().strip()
+    check(ns == spec["namespace"], "namespace")
+    principal = kube(
+        "/apis/authentication.k8s.io/v1/selfsubjectreviews",
+        dict(apiVersion="authentication.k8s.io/v1", kind="SelfSubjectReview"),
+    )["status"]["userInfo"]
+    check(principal["uid"] == spec["accountUID"], "subject")
+    path = f"/api/v1/namespaces/{ns}/configmaps/{spec['name']}"
+    print("PASS service account UID", flush=True)
+    host = (
+        r2_host(spec["owner"]) if r2 else f"{spec['bucket']}.s3.{REGION}.amazonaws.com"
+    )
+    client = http.client.HTTPSConnection(host, timeout=12)
+    try:
+        client.request(
+            "HEAD", f"/{spec['bucket']}/{spec['key']}" if r2 else "/pilot/fixture"
+        )
+        response = client.getresponse()
+        if r2:
+            check(
+                response.status in (400, 401, 403) and response.getheader("cf-ray"),
+                "R2 endpoint",
+            )
+            print(f"PASS DNS TLS R2 anonymous {response.status}", flush=True)
+        else:
+            check(
+                response.status == 403 and response.getheader("x-amz-request-id"),
+                "private endpoint",
+            )
+            print("PASS DNS TLS S3 anonymous 403", flush=True)
+    finally:
+        client.close()
+    if phase == "tenant-revoked":
+        try:
+            kube(path)
+        except PermissionError:
+            print("PASS tenant RBAC 403 before credentials")
+            return
+        raise ValueError("tenant still authorized")
+    scope = match(kube(path), spec, principal["username"])
+    print("PASS Strata live binding", flush=True)
+    from botocore.exceptions import ClientError
+
+    if r2:
+        s3 = r2_client(scope["providerAccount"])
+        args = dict(Bucket=spec["bucket"], Key=spec["key"])
+    else:
+        s3, args = aws_client(spec, scope)
     try:
         obj = s3.get_object(**args)
     except ClientError as error:
+        if phase == "r2-revoked" and r2_denied(error.response):
+            check(
+                match(kube(path), spec, principal["username"]) == scope, "grant changed"
+            )
+            print("PASS revoked R2 GetObject 403", error.response["Error"]["Code"])
+            return
         if phase == "aws-revoked" and error.response["Error"]["Code"] == "AccessDenied":
             print("PASS revoked GetObject AccessDenied")
             return
@@ -166,12 +251,12 @@ def run(spec, phase):
         data = body.read(1025)
     check(
         phase == "read"
-        and len(data) == 64
+        and len(data) == size
         and hashlib.sha256(data).hexdigest() == spec["digest"],
         "content",
     )
     check(match(kube(path), spec, principal["username"]) == scope, "grant changed")
-    print("PASS GetObject 64 bytes SHA256 and grant recheck")
+    print(f"PASS GetObject {size} bytes SHA256 and grant recheck")
 
 
 if __name__ == "__main__":
