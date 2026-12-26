@@ -141,11 +141,28 @@ class R2(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.execute("read", dict(Body=io.BytesIO(b"abc")), PermissionError())
 
+    def test_diagnostic_allowlist(self):
+        error = ClientError("Unexpected-Private-Text", "private")
+        error.response["Error"]["Message"] = "Secret"
+        with patch("sys.stdout", new_callable=io.StringIO) as log:
+            with self.assertRaises(ClientError):
+                self.execute("r2-revoked", error)
+        self.assertEqual(log.getvalue().splitlines()[-1], "R2 GetObject 0 Other")
+        self.assertNotIn("Secret", log.getvalue())
+        self.assertNotIn("private", log.getvalue().lower())
+
     def test_provider_denial(self):
+        self.execute("r2-revoked", ClientError("Unauthorized", 401))
+        with self.assertRaises(ClientError):
+            self.execute("read", ClientError("Unauthorized", 401))
         for code in ("AccessDenied", "InvalidAccessKeyId", "InvalidToken"):
             self.execute("r2-revoked", ClientError(code))
         for error in (
             ClientError("AccessDenied", 500),
+            ClientError("Unauthorized", 403),
+            ClientError("InvalidAccessKeyId", 400),
+            ClientError("ExpiredToken", 403),
+            ClientError("Other", 401),
             ClientError("SignatureDoesNotMatch"),
         ):
             with self.assertRaises(ClientError):

@@ -328,7 +328,8 @@ uses path-style signing. It does not use AWS STS or ExpectedBucketOwner.
 A rejected unsigned HEAD with a Cloudflare trace header proves transport
 only. After a successful read, revoke the provider identity independently
 and run `r2-revoked` with the same Secret and live grant. Require GetObject
-403 with AccessDenied, InvalidAccessKeyId or InvalidToken. Observe the
+[401 Unauthorized](https://developers.cloudflare.com/r2/api/error-codes/)
+or 403 with AccessDenied, InvalidAccessKeyId or InvalidToken. Observe the
 provider-side revocation and credential lifetime independently, since an
 HTTP error alone cannot prove why access ended. Follow the same
 `tenant-revoked`, detach and retention checks as the AWS pilot.
