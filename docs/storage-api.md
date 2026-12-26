@@ -266,14 +266,27 @@ The existing apps domain is not the token audience.
 ## Compare an existing AWS object with a grant snapshot
 
 Use `storagectl plan --attach-only snapshot.json --file service.json` for an
-offline comparison. The service requires a named S3 dependency without a quota
+offline comparison. The service requires a named object dependency without a quota
 and an `attachments` map keyed by dependency name. Each entry specifies tenant,
-principal, provider (aws), providerAccount (12 digits), resource (literal object
-ARN), positive integer epoch and operation (s3:GetObject). This pilot accepts
+principal, provider, providerAccount, literal resource, positive integer epoch
+and operation. The supported subset is shown below.
+
+| Provider | Protocol | Account | Resource | Operation |
+|---|---|---|---|---|
+| aws | s3 | 12 digits | `arn:aws:s3:::bucket/key` | s3:GetObject |
+| gcp | gcs | project ID | `gs://bucket/key` | storage.objects.get |
+| cloudflare | s3 | 32 lowercase hex digits | `r2://bucket/key` | s3:GetObject |
+| azure | blob | storage account | `https://account.blob.core.windows.net/container/key` | Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read |
+
+Resource strings are comparison identifiers. Obtain ownership independently
+from the provider. Matching a storage account name alone cannot establish an
+Azure tenant. A matching read action does not establish the full effective
+permissions of a provider credential. Only AWS has a Pod reader here.
+The pilot accepts
 simple bucket names without dots and keys with alphanumeric, dot, dash,
 underscore and slash characters. The independent snapshot has the same
 serviceRef and a grants map with identical scope, active set to true and
-operations containing only s3:GetObject in place of operation.
+operations containing only the corresponding read action in place of operation.
 The CLI also accepts the live binding's grant JSON directly. A top-level
 `expiresAt` must be in the future with an explicit timezone when supplied.
 The Pod always requires it. Both paths reject duplicate fields at any depth.

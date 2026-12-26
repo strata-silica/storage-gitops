@@ -423,7 +423,7 @@ STORAGE_PROTOCOLS = {
 }
 
 
-def plan_service(service):
+def _requirements(service):
     if not isinstance(service, dict) or set(service) != {"serviceRef", "requires"}:
         raise ValueError("expected serviceRef and requires")
     ref, needs = service["serviceRef"], service["requires"]
@@ -431,13 +431,22 @@ def plan_service(service):
         raise ValueError("invalid serviceRef")
     if not isinstance(needs, list):
         raise ValueError("requires must be a list")
-    plans = {}
+    names = set()
     for need in needs:
         if not isinstance(need, dict) or need.keys() - {"name", "protocol", "shared", "capacity"}:
             raise ValueError("unsupported requirement field")
-        name, protocol = need.get("name"), need.get("protocol")
-        if not isinstance(name, str) or not re.fullmatch(NAME, name) or name in plans:
+        name = need.get("name")
+        if not isinstance(name, str) or not re.fullmatch(NAME, name) or name in names:
             raise ValueError("invalid or duplicate requirement name")
+        names.add(name)
+    return ref, needs
+
+
+def plan_service(service):
+    ref, needs = _requirements(service)
+    plans = {}
+    for need in needs:
+        name, protocol = need["name"], need["protocol"]
         if not isinstance(protocol, str) or protocol not in STORAGE_PROTOCOLS:
             raise ValueError("unsupported protocol")
         if "shared" in need and (protocol not in ("posix", "block")
@@ -486,12 +495,39 @@ def bind_service(service, bindings):
     return result
 
 
+# Attachment protocols never select provisioning operations.
+_OBJECT_READS = {
+    "aws": ("s3", "s3:GetObject", r"[0-9]{12}", "arn:aws:s3:::"),
+    "gcp": ("gcs", "storage.objects.get", r"[a-z][a-z0-9-]{4,28}[a-z0-9]", "gs://"),
+    "cloudflare": ("s3", "s3:GetObject", r"[0-9a-f]{32}", "r2://"),
+    "azure": ("blob", "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+              r"[a-z0-9]{3,24}", "https://{account}.blob.core.windows.net/"),
+}
+
+
+def _object_read(protocol, scope):
+    provider, account, resource = (scope[k] for k in ("provider", "providerAccount", "resource"))
+    if not all(isinstance(x, str) for x in (provider, account, resource)) or provider not in _OBJECT_READS:
+        return False
+    expected, operation, pattern, base = _OBJECT_READS[provider]
+    if protocol != expected or scope["operation"] != operation or not re.fullmatch(pattern, account):
+        return False
+    prefix = base.format(account=account)
+    if not resource.startswith(prefix):
+        return False
+    bucket, *parts = resource[len(prefix):].split("/")
+    return bool(re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", bucket)
+                and (provider != "azure" or "--" not in bucket)
+                and parts and all(part not in (".", "..") and re.fullmatch(r"[A-Za-z0-9_.-]+", part)
+                                  for part in parts))
+
+
 def match_attachments(service, snapshot):
     """Compare proposed reads with an independent grant snapshot. Never issue access."""
     if not isinstance(service, dict) or set(service) != {"serviceRef", "requires", "attachments"}:
         raise ValueError("expected attachment requirements")
-    inferred = plan_service({k: service[k] for k in ("serviceRef", "requires")})
-    names = {p["requirement"]["name"] for p in inferred["plans"]}
+    ref, needs = _requirements({k: service[k] for k in ("serviceRef", "requires")})
+    names = {need["name"] for need in needs}
     requested = service["attachments"]
     if not names or not isinstance(requested, dict) or set(requested) != names:
         raise ValueError("attachments must cover every requirement")
@@ -500,10 +536,9 @@ def match_attachments(service, snapshot):
             or not isinstance(snapshot["grants"], dict) or set(snapshot["grants"]) != names):
         raise ValueError("grant scope mismatch")
     matches = []
-    for plan in inferred["plans"]:
-        need = plan["requirement"]
-        if need["protocol"] != "s3" or set(need) != {"name", "protocol"}:
-            raise ValueError("only existing S3 object reads are supported")
+    for need in sorted(needs, key=lambda item: item["name"]):
+        if set(need) != {"name", "protocol"}:
+            raise ValueError("only existing object reads are supported")
         name = need["name"]
         scope, grant = requested[name], snapshot["grants"][name]
         fields = {"tenant", "principal", "provider", "providerAccount", "resource", "epoch", "operation"}
@@ -511,12 +546,7 @@ def match_attachments(service, snapshot):
             raise ValueError("invalid attachment scope")
         if (any(not isinstance(scope[k], str) or not re.fullmatch(NAME, scope[k])
                 for k in ("tenant", "principal"))
-                or scope["provider"] != "aws" or scope["operation"] != "s3:GetObject"
-                or not isinstance(scope["providerAccount"], str)
-                or not re.fullmatch(r"[0-9]{12}", scope["providerAccount"])
-                or not isinstance(scope["resource"], str)
-                or not re.fullmatch(r"arn:aws:s3:::[a-z0-9][a-z0-9-]{1,61}[a-z0-9]/[A-Za-z0-9_./-]+", scope["resource"])
-                or any(part in ("", ".", "..") for part in scope["resource"].split("/")[1:])
+                or not _object_read(need["protocol"], scope)
                 or type(scope["epoch"]) is not int or scope["epoch"] < 1):
             raise ValueError("unsupported attachment scope")
         if (not isinstance(grant, dict) or set(grant) != (fields - {"operation"}) | {"operations", "active"}
@@ -525,7 +555,7 @@ def match_attachments(service, snapshot):
                 or any(grant[k] != scope[k] for k in fields - {"operation"})):
             raise ValueError("missing, inactive or mismatched delegation")
         matches.append(dict(name=name, **scope))
-    return dict(serviceRef=inferred["serviceRef"], matches=matches, activated=False, retainOnDetach=True)
+    return dict(serviceRef=ref, matches=matches, activated=False, retainOnDetach=True)
 
 
 def unique_fields(pairs):
@@ -555,7 +585,7 @@ def plan_cli(argv):
     parser = argparse.ArgumentParser(prog="storagectl plan")
     parser.add_argument("--file", default="-", help="Service requirements JSON, default stdin")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--attach-only", help="Compare existing S3 reads with an offline grant snapshot")
+    modes.add_argument("--attach-only", help="Compare existing object reads with an offline grant snapshot")
     modes.add_argument("--bindings", help="Validate provider bindings from JSON file")
     args = parser.parse_args(argv)
 
