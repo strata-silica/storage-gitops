@@ -485,12 +485,56 @@ def bind_service(service, bindings):
     return result
 
 
+def match_attachments(service, snapshot):
+    """Compare proposed reads with an independent grant snapshot. Never issue access."""
+    if not isinstance(service, dict) or set(service) != {"serviceRef", "requires", "attachments"}:
+        raise ValueError("expected attachment requirements")
+    inferred = plan_service({k: service[k] for k in ("serviceRef", "requires")})
+    names = {p["requirement"]["name"] for p in inferred["plans"]}
+    requested = service["attachments"]
+    if not names or not isinstance(requested, dict) or set(requested) != names:
+        raise ValueError("attachments must cover every requirement")
+    if (not isinstance(snapshot, dict) or set(snapshot) != {"serviceRef", "grants"}
+            or snapshot["serviceRef"] != service["serviceRef"]
+            or not isinstance(snapshot["grants"], dict) or set(snapshot["grants"]) != names):
+        raise ValueError("grant scope mismatch")
+    matches = []
+    for plan in inferred["plans"]:
+        need = plan["requirement"]
+        if need["protocol"] != "s3" or set(need) != {"name", "protocol"}:
+            raise ValueError("only existing S3 object reads are supported")
+        name = need["name"]
+        scope, grant = requested[name], snapshot["grants"][name]
+        fields = {"tenant", "principal", "provider", "providerAccount", "resource", "epoch", "operation"}
+        if not isinstance(scope, dict) or set(scope) != fields:
+            raise ValueError("invalid attachment scope")
+        if (any(not isinstance(scope[k], str) or not re.fullmatch(NAME, scope[k])
+                for k in ("tenant", "principal"))
+                or scope["provider"] != "aws" or scope["operation"] != "s3:GetObject"
+                or not isinstance(scope["providerAccount"], str)
+                or not re.fullmatch(r"[0-9]{12}", scope["providerAccount"])
+                or not isinstance(scope["resource"], str)
+                or not re.fullmatch(r"arn:aws:s3:::[a-z0-9][a-z0-9-]{1,61}[a-z0-9]/[A-Za-z0-9_./-]+", scope["resource"])
+                or any(part in ("", ".", "..") for part in scope["resource"].split("/")[1:])
+                or type(scope["epoch"]) is not int or scope["epoch"] < 1):
+            raise ValueError("unsupported attachment scope")
+        if (not isinstance(grant, dict) or set(grant) != (fields - {"operation"}) | {"operations", "active"}
+                or grant["active"] is not True or type(grant["epoch"]) is not int
+                or grant["operations"] != [scope["operation"]]
+                or any(grant[k] != scope[k] for k in fields - {"operation"})):
+            raise ValueError("missing, inactive or mismatched delegation")
+        matches.append(dict(name=name, **scope))
+    return dict(serviceRef=inferred["serviceRef"], matches=matches, activated=False, retainOnDetach=True)
+
+
 def plan_cli(argv):
     import sys
 
     parser = argparse.ArgumentParser(prog="storagectl plan")
     parser.add_argument("--file", default="-", help="Service requirements JSON, default stdin")
-    parser.add_argument("--bindings", help="Validate provider bindings from JSON file")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--attach-only", help="Compare existing S3 reads with an offline grant snapshot")
+    modes.add_argument("--bindings", help="Validate provider bindings from JSON file")
     args = parser.parse_args(argv)
 
     def unique(pairs):
@@ -506,7 +550,10 @@ def plan_cli(argv):
             with open(args.file, encoding="utf-8") as source:
                 raw = source.read()
         service = json.loads(raw, object_pairs_hook=unique)
-        if args.bindings:
+        if args.attach_only is not None:
+            with open(args.attach_only, encoding="utf-8") as source:
+                result = match_attachments(service, json.load(source, object_pairs_hook=unique))
+        elif args.bindings:
             with open(args.bindings, encoding="utf-8") as source:
                 result = bind_service(service, json.load(source, object_pairs_hook=unique))
         else:
