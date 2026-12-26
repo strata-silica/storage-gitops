@@ -1,5 +1,7 @@
 import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -75,5 +77,58 @@ class Reader(unittest.TestCase):
 
     def test_deleting(self):
         self.meta["deletionTimestamp"] = "2026-01-01T00:00:00Z"
+        with self.assertRaises(ValueError):
+            self.evaluate()
+
+    def test_live_snapshot_decisions(self):
+        scope = dict(self.grant["grants"]["data"])
+        del scope["active"]
+        scope["operation"] = scope.pop("operations")[0]
+        request = dict(
+            serviceRef="demo/app",
+            requires=[dict(name="data", protocol="s3")],
+            attachments=dict(data=scope),
+        )
+        valid = json.dumps(self.grant)
+        cases = [(valid, True)]
+        for old, new in [
+            ('"demo"', '"other"'),
+            ('"reader"', '"other"'),
+            ('"aws"', '"gcp"'),
+            ('"123456789012"', '"123456789013"'),
+            ("pilot/fixture", "pilot/other"),
+            ('"epoch": 2', '"epoch": 1'),
+            ("true", "false"),
+            ("s3:GetObject", "s3:DeleteObject"),
+            ("2099-", "2020-"),
+            ("00Z", "00"),
+            ('"active": true', '"active": false, "active": true'),
+        ]:
+            self.assertIn(old, valid)
+            cases.append((valid.replace(old, new), False))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            cli = Path(__file__).resolve().parents[1] / "operations/interfaces/storagectl.py"
+            for raw, expected in cases:
+                with self.subTest(snapshot=raw):
+                    path.write_text(raw)
+                    result = subprocess.run(
+                        [sys.executable, cli, "plan", "--attach-only", path],
+                        input=json.dumps(request), capture_output=True, text=True, timeout=10,
+                    )
+                    cm = dict(immutable=True, metadata=self.meta, data=dict(grant=raw))
+                    if expected:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(
+                            json.loads(result.stdout)["matches"], [match(cm, self.spec, self.user)]
+                        )
+                    else:
+                        self.assertEqual(result.returncode, 2)
+                        self.assertFalse(result.stdout)
+                        with self.assertRaises(ValueError):
+                            match(cm, self.spec, self.user)
+
+    def test_live_expiry_required(self):
+        del self.grant["expiresAt"]
         with self.assertRaises(ValueError):
             self.evaluate()

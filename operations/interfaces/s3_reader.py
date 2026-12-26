@@ -7,9 +7,8 @@ import os
 from pathlib import Path
 import ssl
 import subprocess
-from datetime import datetime, timezone
 
-from resources import match_attachments
+from resources import match_attachments, parse_grant
 
 SA = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 REGION = "eu-north-1"
@@ -55,9 +54,7 @@ def match(binding, spec, principal):
         and not meta.get("deletionTimestamp"),
         "binding",
     )
-    grant = json.loads(binding["data"]["grant"])
-    expiry = datetime.fromisoformat(grant.pop("expiresAt"))
-    check(expiry > datetime.now(timezone.utc), "expiry")
+    grant = parse_grant(binding["data"]["grant"], require_expiry=True)
     check(
         principal == f"system:serviceaccount:{namespace}:{spec['account']}", "principal"
     )
