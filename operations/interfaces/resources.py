@@ -1,6 +1,7 @@
 """Customer operations. No GitHub or Kubernetes desired-state writes."""
 
 import argparse
+from datetime import datetime, timezone
 import json
 import re
 import subprocess
@@ -527,6 +528,27 @@ def match_attachments(service, snapshot):
     return dict(serviceRef=inferred["serviceRef"], matches=matches, activated=False, retainOnDetach=True)
 
 
+def unique_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return obj
+
+
+def parse_grant(raw, *, require_expiry):
+    snapshot = json.loads(raw, object_pairs_hook=unique_fields)
+    if not isinstance(snapshot, dict):
+        raise ValueError("invalid grant snapshot")
+    if require_expiry or "expiresAt" in snapshot:
+        value = snapshot.pop("expiresAt", None)
+        if not isinstance(value, str):
+            raise ValueError("missing or invalid expiry")
+        expiry = datetime.fromisoformat(value)
+        if expiry.utcoffset() is None or expiry <= datetime.now(timezone.utc):
+            raise ValueError("expired or timezone missing")
+    return snapshot
+
+
 def plan_cli(argv):
     import sys
 
@@ -537,25 +559,19 @@ def plan_cli(argv):
     modes.add_argument("--bindings", help="Validate provider bindings from JSON file")
     args = parser.parse_args(argv)
 
-    def unique(pairs):
-        obj = dict(pairs)
-        if len(obj) != len(pairs):
-            raise ValueError("duplicate JSON field")
-        return obj
-
     try:
         if args.file == "-":
             raw = sys.stdin.read()
         else:
             with open(args.file, encoding="utf-8") as source:
                 raw = source.read()
-        service = json.loads(raw, object_pairs_hook=unique)
+        service = json.loads(raw, object_pairs_hook=unique_fields)
         if args.attach_only is not None:
             with open(args.attach_only, encoding="utf-8") as source:
-                result = match_attachments(service, json.load(source, object_pairs_hook=unique))
+                result = match_attachments(service, parse_grant(source.read(), require_expiry=False))
         elif args.bindings:
             with open(args.bindings, encoding="utf-8") as source:
-                result = bind_service(service, json.load(source, object_pairs_hook=unique))
+                result = bind_service(service, json.load(source, object_pairs_hook=unique_fields))
         else:
             result = plan_service(service)
     except (ValueError, OSError) as exc:

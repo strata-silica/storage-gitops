@@ -274,6 +274,9 @@ simple bucket names without dots and keys with alphanumeric, dot, dash,
 underscore and slash characters. The independent snapshot has the same
 serviceRef and a grants map with identical scope, active set to true and
 operations containing only s3:GetObject in place of operation.
+The CLI also accepts the live binding's grant JSON directly. A top-level
+`expiresAt` must be in the future with an explicit timezone when supplied.
+The Pod always requires it. Both paths reject duplicate fields at any depth.
 
 The snapshot is an input to comparison. It cannot authenticate a caller or
 prove freshness. Obtain the current grant from its authority at use time.
