@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 import ssl
 import subprocess
+from urllib.parse import quote, urlencode
 
 from resources import _object_read, match_attachments, parse_grant
 
@@ -43,20 +44,30 @@ def kube(path, body=None):
         c.close()
 
 
+def provider_name(spec, phase):
+    providers = {"aws": "s3", "cloudflare": "r2", "gcp": "gcs"}
+    provider = spec.get("provider", "aws")
+    check(provider in providers, "provider")
+    name = providers[provider]
+    revoked = "aws-revoked" if provider == "aws" else name + "-revoked"
+    check(phase in ("read", revoked, "tenant-revoked"), "phase")
+    return name
+
+
 def requested_scope(spec):
     provider = spec.get("provider", "aws")
-    check(provider in ("aws", "cloudflare"), "provider")
+    if provider == "aws":
+        resource = f"arn:aws:s3:::{spec['bucket']}/pilot/fixture"
+    else:
+        scheme = {"cloudflare": "r2", "gcp": "gs"}[provider]
+        resource = f"{scheme}://{spec['bucket']}/{spec['key']}"
     return dict(
         tenant=spec["tenant"],
         principal=spec["account"],
         provider=provider,
         providerAccount=spec["owner"],
-        resource=(
-            f"r2://{spec['bucket']}/{spec['key']}"
-            if provider == "cloudflare"
-            else f"arn:aws:s3:::{spec['bucket']}/pilot/fixture"
-        ),
-        operation="s3:GetObject",
+        resource=resource,
+        operation="storage.objects.get" if provider == "gcp" else "s3:GetObject",
         epoch=spec["epoch"],
     )
 
@@ -80,7 +91,9 @@ def match(binding, spec, principal):
     scope = requested_scope(spec)
     service = dict(
         serviceRef=spec["service"],
-        requires=[dict(name="data", protocol="s3")],
+        requires=[
+            dict(name="data", protocol="gcs" if scope["provider"] == "gcp" else "s3")
+        ],
         attachments=dict(data=scope),
     )
     return match_attachments(service, grant)["matches"][0]
@@ -194,21 +207,96 @@ def r2_error(response):
     )
 
 
-def run(spec, phase):
-    provider = spec.get("provider", "aws")
-    check(provider in ("aws", "cloudflare"), "provider")
-    r2 = provider == "cloudflare"
+def wif_audience(spec):
+    audience = spec["audience"]
     check(
-        phase in ("read", "tenant-revoked", "r2-revoked" if r2 else "aws-revoked"),
-        "phase",
+        re.fullmatch(
+            r"//iam\.googleapis\.com/projects/[1-9][0-9]*/locations/global/"
+            r"workloadIdentityPools/[a-z0-9-]{4,32}/providers/[a-z0-9-]{4,32}",
+            audience,
+        ),
+        "provider audience",
     )
-    size = spec["size"] if r2 else 64
+    return audience
+
+
+def federate(spec):
+    body = urlencode(
+        dict(
+            audience=wif_audience(spec),
+            grant_type="urn:ietf:params:oauth:grant-type:token-exchange",
+            requested_token_type="urn:ietf:params:oauth:token-type:access_token",
+            scope="https://www.googleapis.com/auth/devstorage.read_only",
+            subject_token_type="urn:ietf:params:oauth:token-type:jwt",
+            subject_token=Path("/identity/token").read_text().strip(),
+        )
+    )
+    conn = http.client.HTTPSConnection("sts.googleapis.com", timeout=15)
+    try:
+        conn.request(
+            "POST",
+            "/v1/token",
+            body,
+            {"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        response = conn.getresponse()
+        print("Google STS", response.status, flush=True)
+        result = json.loads(response.read(32768))
+        if response.status != 200:
+            code = result.get("error")
+            if code in (
+                "invalid_grant",
+                "invalid_target",
+                "invalid_request",
+                "unauthorized_client",
+            ):
+                print("STS rejected", code)
+            raise ValueError("exchange")
+        check(
+            result["token_type"].lower() == "bearer" and result["access_token"], "token"
+        )
+        return result["access_token"]
+    finally:
+        conn.close()
+
+
+def gcs_read(spec, path, phase):
+    token = federate(spec)
+    conn = http.client.HTTPSConnection("storage.googleapis.com", timeout=15)
+    try:
+        conn.request(
+            "GET",
+            path,
+            headers={"Authorization": "Bearer " + token, "Cache-Control": "no-cache"},
+        )
+        response = conn.getresponse()
+        print("GCS media", response.status, flush=True)
+        if phase == "gcs-revoked":
+            check(response.status == 403, "provider still authorized")
+            error = json.loads(response.read(8192))["error"]
+            check(
+                error["code"] == 403
+                and any(item.get("reason") == "forbidden" for item in error["errors"]),
+                "denial reason",
+            )
+            return None
+        check(response.status == 200, "media")
+        return response.read(1025)
+    finally:
+        conn.close()
+
+
+def run(spec, phase):
+    name = provider_name(spec, phase)
+    r2, gcs = name == "r2", name == "gcs"
+    size = spec["size"] if r2 or gcs else 64
     check(type(size) is int and 0 < size <= 1024, "size")
 
-    if r2:
+    if r2 or gcs:
         check(
-            "/" not in spec["bucket"] and _object_read("s3", requested_scope(spec)),
-            "R2 object",
+            "/" not in spec["bucket"]
+            and _object_read("gcs" if gcs else "s3", requested_scope(spec)),
+            "object",
         )
     ns = (SA / "namespace").read_text().strip()
     check(ns == spec["namespace"], "namespace")
@@ -219,16 +307,25 @@ def run(spec, phase):
     check(principal["uid"] == spec["accountUID"], "subject")
     path = f"/api/v1/namespaces/{ns}/configmaps/{spec['name']}"
     print("PASS service account UID", flush=True)
-    host = (
-        r2_host(spec["owner"]) if r2 else f"{spec['bucket']}.s3.{REGION}.amazonaws.com"
-    )
+    if gcs:
+        host = "storage.googleapis.com"
+        target = f"/download/storage/v1/b/{spec['bucket']}/o/{quote(spec['key'], safe='')}?alt=media"
+    elif r2:
+        host, target = r2_host(spec["owner"]), f"/{spec['bucket']}/{spec['key']}"
+    else:
+        host, target = f"{spec['bucket']}.s3.{REGION}.amazonaws.com", "/pilot/fixture"
     client = http.client.HTTPSConnection(host, timeout=12)
     try:
-        client.request(
-            "HEAD", f"/{spec['bucket']}/{spec['key']}" if r2 else "/pilot/fixture"
-        )
+        client.request("HEAD", target)
         response = client.getresponse()
-        if r2:
+        if gcs:
+            check(
+                response.status in (401, 403)
+                and response.getheader("x-guploader-uploadid"),
+                "GCS endpoint",
+            )
+            print(f"PASS DNS TLS GCS anonymous {response.status}", flush=True)
+        elif r2:
             check(
                 response.status in (400, 401, 403) and response.getheader("cf-ray"),
                 "R2 endpoint",
@@ -251,6 +348,29 @@ def run(spec, phase):
         raise ValueError("tenant still authorized")
     scope = match(kube(path), spec, principal["username"])
     print("PASS Strata live binding", flush=True)
+    if gcs:
+        data = gcs_read(spec, target, phase)
+        if phase == "gcs-revoked":
+            check(
+                match(kube(path), spec, principal["username"]) == scope, "grant changed"
+            )
+            print("PASS revoked GCS storage.objects.get 403")
+            return
+    else:
+        data = s3_read(spec, phase, scope, r2, path, principal)
+        if data is None:
+            return
+    check(
+        phase == "read"
+        and len(data) == size
+        and hashlib.sha256(data).hexdigest() == spec["digest"],
+        "content",
+    )
+    check(match(kube(path), spec, principal["username"]) == scope, "grant changed")
+    print(f"PASS GetObject {size} bytes SHA256 and grant recheck")
+
+
+def s3_read(spec, phase, scope, r2, path, principal):
     from botocore.exceptions import ClientError
 
     if r2:
@@ -270,21 +390,13 @@ def run(spec, phase):
                 match(kube(path), spec, principal["username"]) == scope, "grant changed"
             )
             print("PASS revoked R2 GetObject", status, code)
-            return
+            return None
         if phase == "aws-revoked" and error.response["Error"]["Code"] == "AccessDenied":
             print("PASS revoked GetObject AccessDenied")
-            return
+            return None
         raise
     with obj["Body"] as body:
-        data = body.read(1025)
-    check(
-        phase == "read"
-        and len(data) == size
-        and hashlib.sha256(data).hexdigest() == spec["digest"],
-        "content",
-    )
-    check(match(kube(path), spec, principal["username"]) == scope, "grant changed")
-    print(f"PASS GetObject {size} bytes SHA256 and grant recheck")
+        return body.read(1025)
 
 
 if __name__ == "__main__":
