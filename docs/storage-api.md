@@ -281,3 +281,21 @@ No credentials, provider calls, detach writes or provisioning actions are
 produced. Discarding the match leaves the object intact. Activation still
 requires current authorization, verified transport and a consumer read using
 the expected bucket owner.
+
+## Live namespace binding for the single-object pilot
+
+The optional s3_job renderer uses a dedicated service account. A tenant
+administrator binds that account to get one immutable ConfigMap by name.
+Strata reads it with the Pod identity, checks the expected account UID,
+namespace, binding UID, tenant label, grant expiry and exact scope, then
+rechecks the grant before accepting bytes. An independently scoped IAM Roles
+Anywhere certificate allows only the fixture read. Use a short expiry and
+keep the signing key in the write-only Secret broker. Never put it in the
+binding or job specification.
+
+The read phase requires a matching digest. For aws-revoked remove the IAM
+permission and require AccessDenied on the same key. For tenant-revoked
+remove the RoleBinding and require Kubernetes 403 without mounting identity
+material. Remove the binding ConfigMap only after revoking both permissions.
+Verify the original object independently. No storage resource is provisioned
+or deleted by this adapter. This does not register a tenant catalog class.
