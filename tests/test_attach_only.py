@@ -63,3 +63,38 @@ class AttachOnly(unittest.TestCase):
                         dict(requires=self.request["requires"]+[dict(name="other", protocol="s3")])):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 resources.match_attachments(dict(self.request, **invalid), self.snapshot)
+
+    def test_provider_scoped_reads(self):
+        for provider, protocol, account, resource, op in (
+            ("gcp", "gcs", "demo-project", "gs://demo-bucket/a/file", "storage.objects.get"),
+            ("cloudflare", "s3", "a"*32, "r2://demo-bucket/file", "s3:GetObject"),
+            ("azure", "blob", "demo123", "https://demo123.blob.core.windows.net/demo/file",
+             "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read"),
+        ):
+            with self.subTest(provider=provider):
+                scope = dict(self.scope, provider=provider, providerAccount=account,
+                             operation=op, resource=resource)
+                request = dict(self.request, requires=[dict(name="data", protocol=protocol)],
+                               attachments=dict(data=scope))
+                def snapshot(item):
+                    grant = dict(item, active=True)
+                    grant["operations"] = [grant.pop("operation")]
+                    return dict(self.snapshot, grants=dict(data=grant))
+                result = resources.match_attachments(request, snapshot(scope))
+                self.assertEqual(result["matches"], [dict(scope, name="data")])
+                self.assertFalse(result["activated"])
+                self.assertTrue(result["retainOnDetach"])
+                for change in (dict(provider="aws"), dict(providerAccount="other"),
+                               dict(epoch=1), dict(resource=resource+"2")):
+                    with self.assertRaises(ValueError):
+                        resources.match_attachments(request, snapshot(dict(scope, **change)))
+                for change in (dict(operation="write"), dict(resource=resource+"?sig=x"),
+                               dict(resource=resource+"/../x"), dict(resource=resource+"*"),
+                               dict(resource=self.scope["resource"]), dict(providerAccount="*")):
+                    bad = dict(scope, **change)
+                    with self.assertRaises(ValueError):
+                        resources.match_attachments(dict(request, attachments=dict(data=bad)), snapshot(bad))
+                if provider == "azure":
+                    bad = dict(scope, providerAccount="other123")
+                    with self.assertRaises(ValueError):
+                        resources.match_attachments(dict(request, attachments=dict(data=bad)), snapshot(bad))
