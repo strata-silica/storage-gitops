@@ -1,0 +1,23 @@
+{
+  "sources": {
+    "biziops": {
+      "owner": "biziops",
+      "issuer": "https://bzops.net"
+    }
+  },
+  "sites": {
+    "stsil.com": {
+      "defaultSource": "biziops",
+      "clients": {
+        "biziops": "stsil-web"
+      },
+      "forward": [
+        {
+          "path": "/api/space/",
+          "to": "https://stsil.com",
+          "source": "biziops"
+        }
+      ]
+    }
+  }
+}
