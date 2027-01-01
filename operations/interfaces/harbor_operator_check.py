@@ -147,7 +147,10 @@ def repair_build(request, configured):
         raise RuntimeError("robot identity or expiry changed")
 
 
+WORKLOAD_UID = "53164f9c-b019-4dde-84fa-85eafde6a42f"
 SERVICE_SCOPES = {
+    "issue-workload-pull": ("re8ch", "workload-pull-" + WORKLOAD_UID,
+                            [("repository", "list"), ("repository", "pull")]),
     "issue-pull": ("image", "re8ch-tenant-pull-v1", [("repository", "pull")]),
     "issue-observer": ("re8ch", "re8ch-provider-read-v1",
                        [("project", "read"), ("quota", "read"), ("robot", "read")]),
@@ -158,7 +161,11 @@ def issue_service(request, mode, password):
     project, name, pairs = SERVICE_SCOPES[mode]
     if not re.fullmatch("[A-Za-z0-9]{32}", password):
         raise RuntimeError("missing staged service credential")
-    if request("GET", "projects/" + project, 200).get("name") != project:
+    live = request("GET", "projects/" + project, 200)
+    workload = mode == "issue-workload-pull"
+    if workload and (live.get("metadata") or {}).get("public") != "false":
+        raise RuntimeError("expected private workload project")
+    if live.get("name") != project:
         raise RuntimeError("project mismatch")
     access = [dict(resource=r, action=a, effect="allow") for r, a in pairs]
     if mode == "issue-observer":
@@ -176,16 +183,32 @@ def issue_service(request, mode, password):
         request("PATCH", "robots/217680", 200, dict(secret=password))
         print(json.dumps(dict(project=project, robotId=row["id"], login=row["name"], consumerVerified=False)))
         return
-    robot = request("POST", "robots", 201, dict(
-        name=name, level="project", duration=90,
-        permissions=[dict(kind="project", namespace=project, access=access)]))
-    if not robot["name"].endswith(project + "+" + name) or type(robot["id"]) is not int:
+    spec = dict(name=name, level="project", duration=90,
+                permissions=[dict(kind="project", namespace=project, access=access)])
+    if workload:
+        spec["description"] = "RE8CH tenant-owned robot for " + WORKLOAD_UID
+    robot = request("POST", "robots", 201, spec)
+    if (not robot["name"].endswith(project + "+" + name) or type(robot["id"]) is not int
+            or robot["id"] <= 0 or (workload and robot["name"] != "robot$" + project + "+" + name)):
         raise RuntimeError("unexpected service robot")
     path = "robots/" + str(robot["id"])
     # Only a fresh POST result may receive the staged secret. Never adopt by name.
     try:
+        if workload:
+            row = request("GET", path, 200)
+            permissions = row.get("permissions") or []
+            entries = permissions[0].get("access", []) if len(permissions) == 1 else []
+            if (row.get("id") != robot["id"] or row.get("name") != robot["name"]
+                    or row.get("description") != spec["description"] or row.get("level") != "project"
+                    or row.get("disable") is not False or row.get("duration") != 90
+                    or not time.time() + 89 * 86400 < row.get("expires_at", 0) <= time.time() + 91 * 86400
+                    or len(permissions) != 1 or permissions[0].get("namespace") != project
+                    or permissions[0].get("kind") != "project" or len(entries) != len(pairs)
+                    or {(a.get("resource"), a.get("action")) for a in entries} != set(pairs)
+                    or any(a.get("effect", "") not in ("", "allow") for a in entries)):
+                raise RuntimeError("unexpected workload robot scope")
         request("PATCH", path, 200, dict(secret=password))
-    except RuntimeError:
+    except Exception:
         request("DELETE", path, 200)
         raise
     print(json.dumps(dict(project=project, robotId=robot["id"], login=robot["name"],

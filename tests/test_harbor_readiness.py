@@ -110,6 +110,52 @@ class Readiness(unittest.TestCase):
         self.assertEqual(calls[1][2]["permissions"][0]["access"],
                          [dict(resource="repository", action="pull", effect="allow")])
 
+    def test_workload_identity_scope_and_rollback(self):
+        import time
+        from harbor_operator_check import issue_service, WORKLOAD_UID
+        for fault in ("missing", "public", "push", "other", "description", "expired", "patch", None):
+            with self.subTest(fault=fault):
+                calls, row = [], {}
+
+                def request(method, path, status, body=None):
+                    calls.append((method, path))
+                    if path == "projects/re8ch":
+                        return dict(name="re8ch", metadata={"public": "true" if fault == "public" else "false"})
+                    if method == "POST":
+                        self.assertEqual(path, "robots")
+                        self.assertEqual(body["description"], "RE8CH tenant-owned robot for " + WORKLOAD_UID)
+                        self.assertEqual(body["permissions"], [dict(kind="project", namespace="re8ch",
+                            access=[dict(resource="repository", action=a, effect="allow") for a in ("list", "pull")])])
+                        row.update(body, id=78, disable=False, expires_at=int(time.time()) + 90 * 86400)
+                        row["name"] = "robot$re8ch+" + body["name"]
+                        return dict(row)
+                    self.assertEqual(path, "robots/78")
+                    if method == "GET":
+                        if fault == "push":
+                            row["permissions"][0]["access"].append(dict(resource="repository", action="push"))
+                        if fault == "other":
+                            row["permissions"][0]["namespace"] = "other"
+                        if fault == "description":
+                            row["description"] = "other"
+                        if fault == "expired":
+                            row["expires_at"] = 1
+                        return row
+                    if method == "PATCH" and fault == "patch":
+                        raise RuntimeError("failed")
+
+                if fault:
+                    with self.assertRaises(RuntimeError):
+                        issue_service(request, "issue-workload-pull", "" if fault == "missing" else "b" * 32)
+                    if fault in ("missing", "public"):
+                        self.assertLessEqual(len(calls), 1)
+                    else:
+                        self.assertEqual(calls[-1], ("DELETE", "robots/78"))
+                    if fault != "patch":
+                        self.assertNotIn(("PATCH", "robots/78"), calls)
+                else:
+                    issue_service(request, "issue-workload-pull", "b" * 32)
+                    self.assertEqual(calls[-1], ("PATCH", "robots/78"))
+
     def test_observer_resume_rejects_another_id(self):
         from harbor_operator_check import issue_service
         def request(method, path, status, body=None):
